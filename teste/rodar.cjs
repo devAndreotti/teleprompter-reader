@@ -1,6 +1,7 @@
-// Testa o leitor num navegador de verdade. Uso: npm test
+// Testa o leitor num navegador de verdade. Uso: npm test (Edge) ou npm run test:firefox.
 // Usa o Edge instalado; sem ele, o Chromium do Playwright (npx playwright install chromium).
-const { chromium } = require('playwright');
+// No Firefox: npx playwright install firefox. Os PDFs de teste continuam sendo gerados pelo Chromium.
+const { chromium, firefox } = require('playwright');
 const assert = require('assert');
 const path = require('path');
 const zlib = require('zlib');
@@ -52,7 +53,7 @@ const DOCUMENTO = `<?xml version="1.0"?><w:document ${W}><w:body>
 const P = 'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
 const REL = 'xmlns="http://schemas.openxmlformats.org/package/2006/relationships"';
 const TIPO = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
-const forma = (ph, ...pars) => `<p:sp><p:nvSpPr><p:nvPr>${ph ? `<p:ph ${ph}/>` : ''}</p:nvPr></p:nvSpPr><p:txBody>${pars.map((x) => `<a:p><a:r><a:t>${x}</a:t></a:r></a:p>`).join('')}</p:txBody></p:sp>`;
+const forma = (ph, ...pars) => `<p:sp><p:nvSpPr><p:nvPr>${ph ? `<p:ph ${ph}/>` : ''}</p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="457200" y="457200"/><a:ext cx="8229600" cy="1143000"/></a:xfrm></p:spPr><p:txBody>${pars.map((x) => `<a:p><a:r><a:t>${x}</a:t></a:r></a:p>`).join('')}</p:txBody></p:sp>`;
 const slide = (...formas) => `<p:sld ${P}><p:cSld><p:spTree>${formas.join('')}</p:spTree></p:cSld></p:sld>`;
 const PPTX = [
   ['ppt/presentation.xml', `<p:presentation ${P}><p:sldIdLst><p:sldId id="256" r:id="rId3"/><p:sldId id="257" r:id="rId2"/></p:sldIdLst></p:presentation>`, true],
@@ -76,7 +77,11 @@ caso('markdown vira partes, sem links nem cabeçalho YAML', async (p, abrir) => 
   assert(t.includes('Olá mundo, veja o link.'), t.slice(0, 200));
   assert(!t.includes('http://x.y') && !t.includes('---') && !t.includes('cabeçalho que some'));
   assert.strictEqual(await p.locator('.codigo').count(), 1);
-  assert.strictEqual(await p.locator('.bloco--item').count(), 4);
+  assert.strictEqual(await p.locator('.bloco--item').count(), 2);
+  // A tabela vira tabela de verdade: cabeçalho e uma linha, cada linha lida como um trecho.
+  assert.deepStrictEqual(await p.locator('.tabela th').allTextContents(), ['a', 'b']);
+  assert.deepStrictEqual(await p.locator('.tabela td').allTextContents(), ['1', '2']);
+  assert.strictEqual(await p.locator('.tabela tr.bloco').count(), 2);
 });
 
 caso('rola com Espaço e muda velocidade e letra', async (p, abrir) => {
@@ -112,7 +117,8 @@ caso('Word: títulos do Word em português viram partes', async (p, abrir) => {
   await abrir('relatorio.docx', zip([['word/document.xml', DOCUMENTO, true], ['word/styles.xml', ESTILOS, false]]));
   assert.deepStrictEqual(await p.locator('.cena__tag').evaluateAll((els) => els.map((e) => e.childNodes[1].textContent)), ['Relatório do Word', 'Tabela']);
   const t = await p.textContent('#texto');
-  assert(t.includes('Texto com negrito.') && t.includes('item da lista') && t.includes('célula a · célula b'), t);
+  assert(t.includes('Texto com negrito.') && t.includes('item da lista'), t);
+  assert.deepStrictEqual(await p.locator('.tabela td').allTextContents(), ['célula a', 'célula b']);
   assert(!t.includes('apagado') && t.includes('# comentário, não título'));
   assert.strictEqual(await p.textContent('#texto strong'), 'negrito');
 });
@@ -133,6 +139,33 @@ caso('PowerPoint: slides na ordem da apresentação, com as anotações', async 
   const t = await p.textContent('#texto');
   assert(t.includes('bem-vindos') && t.includes('dois') && t.includes('Fale devagar aqui.'), t);
   assert(!t.includes('77'));
+  // O slide do trecho aparece ao lado, e o S abre em tamanho grande; as setas trocam de slide.
+  await p.waitForSelector('#mini:not([hidden]) .slide-desenho');
+  assert(await p.isVisible('#btnVisual'));
+  await p.keyboard.press('s');
+  assert.strictEqual(await p.textContent('#visorN'), 'Slide 1 de 2');
+  assert((await p.textContent('#visorTela')).includes('Abertura'));
+  await p.keyboard.press('ArrowRight');
+  assert.strictEqual(await p.textContent('#visorN'), 'Slide 2 de 2');
+  assert((await p.textContent('#visorTela')).includes('dois'));
+  await p.click('#visorIr');
+  assert(await p.isHidden('#veuVisor'));
+  await p.waitForFunction(() => document.querySelector('.bloco.is-atual')?.dataset.v === '2');
+});
+
+caso('PowerPoint: o texto alternativo das imagens é lido; nome de arquivo não', async (p, abrir) => {
+  const pic = (descr) => `<p:pic><p:nvPicPr><p:cNvPr id="4" name="Imagem 1" descr="${descr}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill/><p:spPr/></p:pic>`;
+  const soImagem = PPTX.map(([n, t, c]) => [n, n === 'ppt/slides/slide2.xml' ? slide(pic('Gráfico de barras com as vendas do mês. Descrição gerada automaticamente'), pic('02.png')) : t, c]);
+  await abrir('so-imagem.pptx', zip(soImagem));
+  const t = await p.textContent('#texto');
+  assert(t.includes('Imagem: Gráfico de barras com as vendas do mês') && !t.includes('02.png') && !t.includes('gerada automaticamente'), t);
+  assert.strictEqual(await p.locator('.cena__tag').first().evaluate((e) => e.childNodes[1].textContent), 'Gráfico de barras com as vendas do mês');
+});
+
+caso('PowerPoint: slide sem título usa o começo das anotações no índice', async (p, abrir) => {
+  const semTitulo = PPTX.map(([n, t, c]) => [n, n === 'ppt/slides/slide1.xml' ? slide(forma('type="sldNum"', '77')) : t, c]);
+  await abrir('imagens.pptx', zip(semTitulo));
+  assert.deepStrictEqual(await p.locator('.cena__tag').evaluateAll((els) => els.map((e) => e.childNodes[1].textContent)), ['Abertura', 'Fale devagar aqui']);
 });
 
 caso('PDF: títulos pelo tamanho da letra, hífen de fim de linha junta (precisa de internet)', async (p, abrir, pdf) => {
@@ -140,6 +173,7 @@ caso('PDF: títulos pelo tamanho da letra, hífen de fim de linha junta (precisa
   assert.deepStrictEqual(await p.locator('.cena__tag').evaluateAll((els) => els.map((e) => e.childNodes[1].textContent)), ['Capítulo um', 'Capítulo dois']);
   const t = await p.textContent('#texto');
   assert(t.includes('termina em palavra junta') && t.includes('Segundo capítulo do PDF.') && t.includes('# import os'), t);
+  await p.waitForSelector('#mini:not([hidden]) img', { timeout: 30000 });
   await abrir('falso.pdf', '%PDF-1.4 lixo', false);
   await p.waitForFunction(() => document.querySelector('#aviso').textContent.includes('Não consegui'));
   assert.strictEqual(await p.locator('.cena').count(), 2);
@@ -148,6 +182,97 @@ caso('PDF: títulos pelo tamanho da letra, hífen de fim de linha junta (precisa
 caso('PDF com marcadores: títulos do mesmo tamanho do texto viram partes (precisa de internet)', async (p, abrir, pdf) => {
   await abrir('marcadores.pdf', pdf.marcadores);
   assert.deepStrictEqual(await p.locator('.cena__tag').evaluateAll((els) => els.map((e) => e.childNodes[1].textContent)), ['1 INTRODUÇÃO', '2 MÉTODO']);
+});
+
+caso('Markdown: imagem solta junto aparece, a que falta avisa, diagrama vira desenho', async (p) => {
+  await p.keyboard.press('a').catch(() => {});
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  const cerca = '```';
+  const md = `# Figuras
+
+![Gráfico de vendas](img/grafico.png)
+
+![](sumiu.png)
+
+${cerca}mermaid
+flowchart LR
+  A --> B
+${cerca}
+`;
+  await p.setInputFiles('#arquivo', [{ name: 'fig.md', mimeType: 'text/markdown', buffer: Buffer.from(md) }, { name: 'grafico.png', mimeType: 'image/png', buffer: PNG }]);
+  await p.waitForSelector('.figura img[src^="blob:"]');
+  assert.strictEqual(await p.textContent('.figura figcaption'), 'Gráfico de vendas');
+  assert((await p.textContent('.figura__falta')).includes('sumiu.png'));
+  // Com internet o diagrama vira SVG; sem, fica o código com um aviso.
+  await p.waitForSelector('.figura--diagrama svg, .figura--diagrama pre', { timeout: 30000 });
+});
+
+// Voz de mentira: registra cada fala e avisa a palavra "mundo" como o Edge faz (evento boundary).
+function vozFalsa() {
+  window.falas = [];
+  window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; this.rate = 1; } };
+  let atual = null; let fim;
+  const sintese = new EventTarget();
+  Object.assign(sintese, {
+    getVoices: () => [{ name: 'Teste', lang: 'pt-BR', localService: true }],
+    speak(u) {
+      atual = u;
+      window.falas.push({ t: u.text, r: u.rate });
+      setTimeout(() => u.onstart?.(), 10);
+      const i = u.text.indexOf('mundo');
+      if (i >= 0) setTimeout(() => u.onboundary?.({ name: 'word', charIndex: i, charLength: 5 }), 40);
+      fim = setTimeout(() => { atual = null; u.onend?.(); }, 5000);
+    },
+    cancel() { clearTimeout(fim); const u = atual; atual = null; if (u) setTimeout(() => u.onerror?.({ error: 'interrupted' }), 0); },
+  });
+  Object.defineProperty(window, 'speechSynthesis', { value: sintese, configurable: true });
+}
+
+caso('voz: a palavra falada fica destacada no texto', async (p, abrir) => {
+  await p.addInitScript(vozFalsa);
+  await p.reload();
+  await abrir('doc.md', MD);
+  await p.keyboard.press('n');
+  await p.waitForFunction(() => CSS.highlights.has('palavra'));
+  assert.strictEqual(await p.evaluate(() => [...CSS.highlights.get('palavra')][0].toString()), 'mundo');
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !CSS.highlights.has('palavra'));
+});
+
+caso('voz: mudar a velocidade no meio recomeça a frase já com a nova', async (p, abrir) => {
+  await p.addInitScript(vozFalsa);
+  await p.reload();
+  await abrir('doc.md', MD);
+  await p.keyboard.press('n');
+  await p.waitForFunction(() => window.falas.length === 1);
+  await p.keyboard.press('o');
+  await p.click('[data-taxa="1"]');
+  await p.waitForFunction(() => window.falas.length === 2);
+  const [a, b] = await p.evaluate(() => window.falas);
+  assert.strictEqual(b.t, a.t);
+  assert.strictEqual(b.r, 1.1);
+});
+
+caso('cores: vermelho e marrom', async (p, abrir) => {
+  await abrir('doc.md', MD);
+  await p.click('#btnCor');
+  assert.strictEqual(await p.locator('[data-cor]').count(), 8);
+  await p.click('[data-cor="marrom"]');
+  assert.strictEqual(await p.evaluate(() => document.documentElement.style.getPropertyValue('--accent')), '#8f5b34');
+  await p.click('[data-cor="vermelho"]');
+  assert.strictEqual(await p.evaluate(() => document.documentElement.style.getPropertyValue('--accent')), '#c83c47');
+});
+
+caso('setas seguidas avançam várias partes', async (p, abrir) => {
+  await abrir('grande.md', Array.from({ length: 6 }, (_, i) => `## Seção ${i + 1}
+
+${'Frase para encher a parte. '.repeat(20)}
+
+`).join(''));
+  await p.keyboard.press('ArrowRight');
+  await p.keyboard.press('ArrowRight');
+  await p.keyboard.press('ArrowRight');
+  await p.waitForFunction(() => document.querySelector('.indice .is-atual')?.textContent.includes('Seção 4'));
 });
 
 caso('texto sem títulos vira partes de ~1 minuto', async (p, abrir) => {
@@ -166,9 +291,23 @@ caso('colar HTML (web, Word, Docs) mantém os títulos', async (p) => {
     const d = new DataTransfer();
     d.setData('text/html', '<h2>Colado A</h2><p>um</p><h2>Colado B</h2><p>dois</p>');
     d.setData('text/plain', 'Colado A um Colado B dois');
-    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d }));
+    // O Firefox esvazia o clipboardData de um ClipboardEvent criado por script; um Ctrl+V real traz os dados.
+    const e = new Event('paste');
+    Object.defineProperty(e, 'clipboardData', { value: d });
+    window.dispatchEvent(e);
   });
   await p.waitForFunction(() => document.querySelectorAll('.cena').length === 2);
+});
+
+caso('baixar .md leva as edições, a tabela e o código', async (p, abrir) => {
+  await abrir('doc.md', MD);
+  await p.keyboard.press('e');
+  await p.locator('.bloco').first().fill('editado aqui');
+  await p.keyboard.press('Escape');
+  const [baixado] = await Promise.all([p.waitForEvent('download'), p.keyboard.press('b')]);
+  assert.strictEqual(baixado.suggestedFilename(), 'doc (editado).md');
+  const md = require('fs').readFileSync(await baixado.path(), 'utf8');
+  assert(md.includes('## Título') && md.includes('editado aqui') && !md.includes('Olá') && md.includes('| a | b |') && md.includes('const a = 1;'), md.slice(0, 300));
 });
 
 caso('edição e documento sobrevivem a recarregar', async (p, abrir) => {
@@ -203,9 +342,11 @@ caso('documento grande e tela de celular', async (p, abrir) => {
 });
 
 (async () => {
-  let navegador;
-  try { navegador = await chromium.launch({ channel: 'msedge' }); } catch { navegador = await chromium.launch(); }
-  const gerador = await navegador.newPage();
+  let edge;
+  try { edge = await chromium.launch({ channel: 'msedge' }); } catch { edge = await chromium.launch(); }
+  const navegador = process.argv.includes('firefox') ? await firefox.launch() : edge;
+  console.log(`navegador: ${navegador.browserType().name()} ${navegador.version()}`);
+  const gerador = await edge.newPage();
   await gerador.setContent('<h1 style="font:600 34px serif">Capítulo um</h1><p style="font:16px serif">Primeiro parágrafo, que termina em pala-<br>vra junta.</p><p style="font:16px serif"># import os</p><h1 style="font:600 34px serif">Capítulo dois</h1><p style="font:16px serif">Segundo capítulo do PDF.</p>');
   const pdf = { tamanho: await gerador.pdf({ format: 'A4' }) };
   // Títulos no tamanho do texto, como no padrão ABNT: só os marcadores do PDF dizem onde estão.
@@ -236,6 +377,7 @@ caso('documento grande e tela de celular', async (p, abrir) => {
     await p.close();
   }
   await navegador.close();
+  if (navegador !== edge) await edge.close();
   console.log(falhas ? `${falhas} de ${casos.length} falharam` : `todos os ${casos.length} passaram`);
   process.exit(falhas ? 1 : 0);
 })();
