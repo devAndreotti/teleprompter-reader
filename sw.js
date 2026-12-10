@@ -1,8 +1,8 @@
 // Guarda o leitor para abrir sem internet depois da primeira visita.
 // O próprio leitor vem sempre da rede primeiro, sem o cache do navegador: a versão nova chega na hora.
 // pdf.js e Mermaid vêm do CDN com a versão no endereço, então a cópia guardada vale para sempre.
-const CACHE = 'leitor-v1';
-const PROPRIOS = ['./', './index.html', './manifest.webmanifest', './icone.svg'];
+const CACHE = 'leitor-v2';
+const PROPRIOS = ['./', './index.html', './manifest.webmanifest', './icone.svg', './icone-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PROPRIOS)));

@@ -1,7 +1,7 @@
 // Testa o leitor num navegador de verdade. Uso: npm test (Edge) ou npm run test:firefox.
 // Usa o Edge instalado; sem ele, o Chromium do Playwright (npx playwright install chromium).
 // No Firefox: npx playwright install firefox. Os PDFs de teste continuam sendo gerados pelo Chromium.
-const { chromium, firefox } = require('playwright');
+const { chromium, firefox, devices } = require('playwright');
 const assert = require('assert');
 const fs = require('fs');
 const http = require('http');
@@ -80,6 +80,7 @@ const RAIZ = path.join(__dirname, '..');
 const NO_SITE = {
   '/doc-link.md': '# Do link\n\nVeio pela internet.\n\n![Ícone do leitor](icone.svg)\n',
   '/outro.md': '# Colado\n\nVeio de um link colado.\n',
+  '/multi.md': '# Um\n\nPrimeira.\n\n# Dois\n\nSegunda.\n\n# Três\n\nTerceira.\n',
 };
 function servidor() {
   return new Promise((ok) => {
@@ -206,6 +207,12 @@ caso('PDF: títulos pelo tamanho da letra, hífen de fim de linha junta (precisa
   await abrir('falso.pdf', '%PDF-1.4 lixo', false);
   await p.waitForFunction(() => document.querySelector('#aviso').textContent.includes('Não consegui'));
   assert.strictEqual(await p.locator('.cena').count(), 2);
+});
+
+caso('PDF escaneado: o texto da imagem é reconhecido (precisa de internet)', async (p, abrir, pdf) => {
+  await abrir('escaneado.pdf', pdf.escaneado, false);
+  await p.waitForFunction(() => document.querySelector('#texto').textContent.includes('scanner'), null, { timeout: 180000 });
+  assert((await p.textContent('.cena__tag')).includes('Relatorio escaneado'));
 });
 
 caso('PDF com marcadores: títulos do mesmo tamanho do texto viram partes (precisa de internet)', async (p, abrir, pdf) => {
@@ -368,6 +375,82 @@ caso('documento grande e tela de celular', async (p, abrir) => {
   await p.setViewportSize({ width: 390, height: 844 });
   await p.keyboard.press('ArrowRight');
   assert(await p.isVisible('#btnPlay'));
+});
+
+caso('interface em inglês com o navegador em inglês, sem traduzir o documento; volta ao português pela Aparência', async (p) => {
+  const en = await p.context().browser().newPage({ viewport: { width: 1440, height: 900 }, locale: 'en-US' });
+  try {
+    await en.goto(PAGINA);
+    assert.strictEqual((await en.textContent('#btnEscolher')).trim(), 'Choose file');
+    await en.setInputFiles('#arquivo', { name: 'ensaio.md', mimeType: 'text/markdown', buffer: Buffer.from('# Ensaio\n\nTexto em português que não muda.\n') });
+    await en.waitForSelector('.cena');
+    assert.strictEqual((await en.textContent('#btnPlay')).trim(), 'Scroll');
+    assert.strictEqual(await en.textContent('.agora__titulo'), 'Ensaio');
+    assert((await en.textContent('#texto')).includes('Texto em português que não muda.'));
+    await en.hover('#btnBaixar');
+    await en.waitForSelector('#dica.is-visivel');
+    assert((await en.textContent('#dica')).startsWith('Download the text as .md'));
+    await en.click('#btnCor');
+    await Promise.all([en.waitForEvent('load'), en.click('[data-valor="pt"]')]);
+    await en.waitForSelector('.cena');
+    assert.strictEqual((await en.textContent('#btnPlay')).trim(), 'Rolar');
+  } finally { await en.close(); }
+});
+
+caso('faixa de leitura: 30% no celular, ajustável na Aparência; barra de partes só com números', async (p, abrir) => {
+  await abrir('grande.md', secoes(6));
+  const faixa = () => p.$eval('.faixa', (f) => Math.round((f.getBoundingClientRect().top - f.offsetParent.getBoundingClientRect().top) / f.offsetParent.clientHeight * 100));
+  assert.strictEqual(await faixa(), 40);
+  await p.click('#btnCor');
+  await p.$eval('#rFaixa', (e) => { e.value = '25'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  assert.strictEqual(await faixa(), 25);
+  assert.strictEqual(await p.textContent('#vFaixa'), '25% da altura');
+  await p.click('#btnFaixaAuto');
+  await p.keyboard.press('Escape');
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--faixa').trim() === '0.3');
+  assert.strictEqual(await faixa(), 30);
+  assert(await p.isHidden('.trilha__seg span'));
+});
+
+caso('ensaio: baixa a tabela em CSV, com ponto e vírgula', async (p, abrir) => {
+  await abrir('grande.md', secoes(3));
+  await p.keyboard.press('g');
+  await p.click('#btnEnsaiar');
+  await p.waitForTimeout(1100);
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('ArrowRight');
+  await p.keyboard.press('g');
+  await p.click('#btnEnsaiar');
+  const [arquivo] = await Promise.all([p.waitForEvent('download'), p.click('#btnEnsaioCsv')]);
+  assert.strictEqual(arquivo.suggestedFilename(), 'grande - ensaio.csv');
+  const csv = fs.readFileSync(await arquivo.path(), 'utf8');
+  assert(csv.startsWith('﻿"Parte";"Título";"Plano";"Real";"Diferença"'), csv);
+  assert(/"01";"Seção 1";"0:\d\d";"0:0[12]"/.test(csv), csv);
+});
+
+caso('celular com toque (Pixel 7): tocar no texto pausa e deslizar troca de parte', async (p) => {
+  const navegador = p.context().browser();
+  const { defaultBrowserType, ...aparelho } = devices['Pixel 7'];
+  // O Firefox não emula celular (isMobile); lá fica só o toque e a tela pequena.
+  if (navegador.browserType().name() === 'firefox') delete aparelho.isMobile;
+  const ctx = await navegador.newContext({ ...aparelho, locale: 'pt-BR' });
+  try {
+    const t = await ctx.newPage();
+    await t.goto(PAGINA);
+    await t.setInputFiles('#arquivo', { name: 'grande.md', mimeType: 'text/markdown', buffer: Buffer.from(secoes(4)) });
+    await t.waitForSelector('.cena');
+    await t.tap('#btnPlay');
+    await t.waitForFunction(() => document.body.classList.contains('is-rolando'));
+    await t.tap('#texto .bloco.is-atual');
+    await t.waitForFunction(() => !document.body.classList.contains('is-rolando'));
+    // Deslizar o dedo para a esquerda, rápido, leva para a próxima parte.
+    await t.$eval('#rolo', (rolo) => {
+      const ev = (tipo, x) => rolo.dispatchEvent(new PointerEvent(tipo, { pointerType: 'touch', clientX: x, clientY: 400, bubbles: true }));
+      ev('pointerdown', 320); ev('pointerup', 80);
+    });
+    await t.waitForFunction(() => document.querySelector('.trilha__seg.is-atual b')?.textContent === '02');
+  } finally { await ctx.close(); }
 });
 
 caso('dica aparece ao passar o mouse, com a tecla de atalho', async (p, abrir) => {
@@ -561,6 +644,13 @@ caso('botão do fone (Media Session) pausa e retoma a narração', async (p, abr
 caso('abrir por link: ?doc= no endereço e colando o link (servidor local)', async (p) => {
   await p.goto(`${SITE}/index.html?doc=doc-link.md`);
   await p.waitForFunction(() => document.querySelector('#texto').textContent.includes('Veio pela internet.'));
+  // O endereço acompanha a parte; com #parte-N, o link abre já nela.
+  await p.goto(`${SITE}/index.html?doc=multi.md#parte-3`);
+  await p.waitForFunction(() => document.querySelector('.indice .is-atual')?.textContent.includes('Três'));
+  await p.keyboard.press('ArrowLeft');
+  await p.waitForFunction(() => location.hash === '#parte-2');
+  await p.goto(`${SITE}/index.html?doc=doc-link.md`);
+  await p.waitForFunction(() => document.querySelector('#texto').textContent.includes('Veio pela internet.'));
   assert((await p.getAttribute('.figura img', 'src')).endsWith('/icone.svg'));
   assert(p.url().includes('?doc='), p.url());
   await p.evaluate((u) => {
@@ -684,12 +774,23 @@ caso('acessibilidade: nenhum problema sério ou crítico no axe', async (p, abri
   // Títulos no tamanho do texto, como no padrão ABNT: só os marcadores do PDF dizem onde estão.
   await gerador.setContent('<h1 style="font:16px serif">1 INTRODUÇÃO</h1><p style="font:16px serif">Texto da introdução.</p><h1 style="font:16px serif;break-before:page">2 MÉTODO</h1><p style="font:16px serif">Texto do método.</p>');
   pdf.marcadores = await gerador.pdf({ format: 'A4', outline: true, tagged: true });
+  // PDF escaneado: a página é só uma imagem com texto desenhado, sem texto de verdade.
+  await gerador.setContent(`<canvas id="c" width="1240" height="520"></canvas><script>
+    const c = document.getElementById('c').getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, 1240, 520); c.fillStyle = '#000';
+    c.font = 'bold 72px Arial'; c.fillText('Relatorio escaneado', 60, 130);
+    c.font = '40px Arial'; c.fillText('Este documento veio de um scanner', 60, 280); c.fillText('e nao tem texto para copiar.', 60, 345);
+  </script>`);
+  const imagem = await gerador.$eval('#c', (c) => c.toDataURL('image/png'));
+  await gerador.setContent(`<img src="${imagem}" style="width:100%">`);
+  pdf.escaneado = await gerador.pdf({ format: 'A4' });
   await gerador.close();
   let falhas = 0;
   // SO=trecho roda só os casos com esse trecho no nome.
   const escolhidos = casos.filter(([nome]) => !process.env.SO || nome.includes(process.env.SO));
   for (const [nome, fn] of escolhidos) {
-    const p = await navegador.newPage({ viewport: { width: 1440, height: 900 } });
+    // Interface em português: o idioma automático segue o do navegador.
+    const p = await navegador.newPage({ viewport: { width: 1440, height: 900 }, locale: 'pt-BR' });
     const erros = [];
     p.on('pageerror', (e) => erros.push(e.message));
     await p.goto(PAGINA);

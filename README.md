@@ -47,16 +47,20 @@
 5. **Ajuste no caminho**: velocidade, tamanho da letra, voz, velocidade da fala e pausas. A mudança vale na hora, até no meio da frase.
 6. **Leve o texto embora**: `B` baixa tudo em `.md`, com as suas edições. Serve também para converter PowerPoint, PDF e Word em Markdown.
 
-Para apresentar, ainda tem: ensaio com tempo-alvo e tempo de cada parte, gravação da sua voz, slides numa segunda janela para o projetor, texto espelhado para vidro de teleprompter, contagem 3, 2, 1, tela cheia e modo foco. Para ler com conforto: tema claro e alto contraste, letra Atkinson Hyperlegible, entrelinha e largura da coluna, vozes em outras línguas e o botão do fone pausando a voz. Passe o mouse num botão para ver o que ele faz e a tecla dele.
+Para apresentar, ainda tem: ensaio com tempo-alvo e tempo de cada parte (a tabela sai em `.csv`), gravação da sua voz, slides numa segunda janela para o projetor, texto espelhado para vidro de teleprompter, contagem 3, 2, 1, tela cheia e modo foco. Para ler com conforto: tema claro e alto contraste, letra Atkinson Hyperlegible, entrelinha, largura da coluna e altura da faixa de leitura, vozes em outras línguas e o botão do fone pausando a voz. A interface também existe em inglês. Passe o mouse num botão para ver o que ele faz e a tecla dele.
 
-Tudo roda no navegador. O arquivo não sai do computador: a internet só entra nas vozes online, em imagens que já apontam para a web, em documentos abertos por link e para baixar na hora o pdf.js (PDF) e o Mermaid (diagramas). Depois da primeira visita, o leitor abre sem internet.
+Tudo roda no navegador. O arquivo não sai do computador: a internet só entra nas vozes online, em imagens que já apontam para a web, em documentos abertos por link e para baixar na hora o pdf.js (PDF), o Tesseract.js (PDF escaneado) e o Mermaid (diagramas). Depois da primeira visita, o leitor abre sem internet.
 
 ---
 
 ## Demo
 
 <p align="center">
-  <img src="./photo.png" alt="Teleprompter Reader com uma tabela, um diagrama e o painel da voz aberto" width="92%" />
+  <img src="./photo.png" alt="Teleprompter Reader com uma tabela e um diagrama no texto e o painel de Aparência aberto, com idioma, tema, letra e altura da faixa" width="92%" />
+</p>
+
+<p align="center">
+  <img src="./photo-celular.png" alt="O leitor no celular: barra de baixo numa linha só e, ao lado, a folha do botão Mais com os botões e seus nomes" width="56%" />
 </p>
 
 ---
@@ -108,6 +112,7 @@ flowchart LR
 - **DOMParser** para HTML, Word e PowerPoint. Os scripts da página aberta não rodam.
 - **DecompressionStream** para abrir `.docx` e `.pptx` (zips com XML) sem biblioteca.
 - **pdf.js** (Mozilla), versão fixa, carregado só quando um PDF é aberto. Também desenha a página do trecho.
+- **Tesseract.js**, versão fixa, carregado só quando um PDF tem página que é só imagem, para ler o texto dela (OCR, em português).
 - **Mermaid**, versão fixa, carregado só quando o texto tem um diagrama.
 - **IndexedDB** para guardar os arquivos abertos, e o slide, a página e as imagens voltarem depois de recarregar ou de abrir um recente.
 - **Service worker** e manifesto: o leitor abre sem internet e avisa quando há versão nova.
@@ -115,13 +120,15 @@ flowchart LR
 - **MediaRecorder** para gravar a voz no ensaio, sem sair do navegador.
 - **Playwright** nos testes, no Edge e no Firefox, com **axe-core** conferindo a acessibilidade, e **GitHub Actions** rodando tudo em cada PR.
 
+A página inteira tem cerca de 750 KB, quase tudo das fontes; o GitHub Pages entrega comprimida, com uns 460 KB. Um PDF de 300 páginas abre em pouco mais de 1 s e rola sem perder quadro.
+
 ---
 
 ## Pré-requisitos
 
 *   [x] **Navegador atual** - o **Edge** é o recomendado, por causa das vozes online. Firefox, Chrome e Safari também funcionam, com as vozes do sistema (veja [Vozes por navegador](#vozes-por-navegador)).
 *   [x] **Voz em português** - no Windows já vêm Daniel e Maria. Faltando, veja o passo a passo abaixo.
-*   [x] **Internet só para PDF, diagramas, links e vozes online** - o resto funciona offline, e o leitor abre sem internet depois da primeira visita.
+*   [x] **Internet só para PDF, PDF escaneado, diagramas, links e vozes online** - o resto funciona offline, e o leitor abre sem internet depois da primeira visita.
 *   [x] **Node.js** - só para rodar os testes.
 
 ---
@@ -165,17 +172,22 @@ https://devandreotti.github.io/teleprompter-reader/?doc=https://raw.githubuserco
 
 As imagens com caminho relativo vêm da mesma pasta do documento. O site do documento precisa liberar o acesso de outras páginas (o `raw.githubusercontent.com` libera).
 
+Enquanto você lê, o endereço ganha `#parte-N` com a parte da vez. Copie o endereço da barra e quem abrir cai direto na mesma parte.
+
 ### Ensaiar
 
 1. Aperte `G`, ponha o **Tempo-alvo** em minutos (vazio usa a estimativa do texto) e marque **Gravar minha voz**, se quiser.
 2. Clique em **Começar o ensaio**. No topo aparece quanto falta, e o relógio fica amarelo perto do fim e vermelho quando passa da meta.
 3. Avance as partes com `→` enquanto fala. `G` de novo encerra e mostra o tempo de cada parte contra o planejado, com a gravação para ouvir ou baixar.
+4. **Baixar a tabela (.csv)** salva parte, título, plano, real e diferença, separados por ponto e vírgula: abre direto no Excel ou no Google Planilhas.
 
 `M` marca o trecho da faixa, e a nota de cada marcador fica no painel do lado, salva por documento. `J` abre os slides ou as páginas numa segunda janela, que acompanha o texto: arraste para o projetor e aperte `F` nela.
 
 ### Celular e tablet
 
 Abaixo de 1000 px de largura, o painel do lado vira gaveta (botão do painel ou `L`) e a barra de baixo fica numa linha só: o botão **Mais** abre uma folha com os outros botões, cada um com o nome escrito. Deslize o dedo para os lados no texto para trocar de parte, e toque no texto para pausar a rolagem.
+
+No celular, a faixa de leitura fica a 30% da altura, para sobrar mais texto à vista, e a barra de partes mostra só os números. A altura da faixa muda em **Aparência → Altura da faixa de leitura**. Para usar como app, abra o menu do navegador e escolha **Adicionar à tela inicial** (no iPhone, no botão de compartilhar).
 
 ### Vozes por navegador
 
@@ -213,7 +225,7 @@ As vozes não vêm do leitor: cada navegador oferece as suas.
 | `.html` | cada `h1` a `h6` | imagens, SVGs grandes e tabelas aparecem; menus, scripts e estilos são ignorados |
 | `.docx` | cada estilo de título | imagens e tabelas aparecem; funciona com o Word em português; trechos apagados no controle de alterações não entram |
 | `.pptx` | cada slide, na ordem da apresentação | o slide redesenhado aparece ao lado; sem título, a parte usa o começo das anotações ou o texto alternativo da imagem; as anotações entram como texto |
-| `.pdf` | marcadores do PDF; sem eles, uma parte por página (slides) ou a letra maior | a página do trecho aparece ao lado; PDF escaneado não tem texto para ler; PDF com senha não abre |
+| `.pdf` | marcadores do PDF; sem eles, uma parte por página (slides) ou a letra maior | a página do trecho aparece ao lado; página escaneada é lida por OCR (confira, pode errar); PDF com senha não abre |
 | `.txt` | partes de cerca de 1 minuto | quando não há títulos |
 
 O texto alternativo das imagens (o "alt" do Markdown e do HTML, a descrição no Word e no PowerPoint) é lido como "Imagem: …". Nomes de arquivo como `01.png` e o "Descrição gerada automaticamente" do Office são ignorados.
@@ -249,7 +261,8 @@ O texto alternativo das imagens (o "alt" do Markdown e do HTML, a descrição no
 
 - As edições ficam salvas no navegador, separadas por documento. **Restaurar original** desfaz.
 - Recarregar a página reabre o último documento no mesmo ponto, com slides, páginas e imagens. Os documentos recentes ficam na tela de abrir (`A`), cada um com a parte onde você parou.
-- Tema, letra, entrelinha, coluna, painel recolhido e voz por língua ficam salvos neste navegador.
+- Tema, letra, entrelinha, coluna, altura da faixa, painel recolhido e voz por língua ficam salvos neste navegador.
+- A interface segue a língua do navegador: em português fica em português, nas outras aparece em inglês. Para trocar, use **Aparência → Idioma da interface**. O texto do documento nunca é traduzido.
 - Para mandar para alguém, basta o [link](https://devandreotti.github.io/teleprompter-reader/) ou o `index.html`: o arquivo funciona sozinho.
 
 ---
@@ -267,8 +280,10 @@ teleprompter-reader/
 ├── sw.js                 # service worker: abrir sem internet e avisar de versão nova
 ├── manifest.webmanifest  # nome, cores e ícone para instalar como app
 ├── icone.svg             # ícone da aba e do app
+├── icone-*.png           # ícones em 180, 192 e 512 px para instalar no celular
 ├── Banner.png            # capa deste README
 ├── photo.png             # print da demo
+├── photo-celular.png     # print da demo no celular
 ├── package.json          # só para os testes (Playwright e axe-core)
 ├── LICENSE
 └── README.md
@@ -296,7 +311,7 @@ Antes do PR, rode `npm test` e `npm run test:firefox`.
 
 Este projeto está sob a licença **MIT**. Veja o arquivo [LICENSE](./LICENSE) para detalhes.
 
-As fontes embutidas (IBM Plex Sans, IBM Plex Mono, Source Serif 4 e Atkinson Hyperlegible) seguem a SIL Open Font License. O pdf.js, carregado do jsDelivr ao abrir um PDF, é da Mozilla, sob a licença Apache 2.0. O Mermaid, carregado quando há um diagrama, é MIT.
+As fontes embutidas (IBM Plex Sans, IBM Plex Mono, Source Serif 4 e Atkinson Hyperlegible) seguem a SIL Open Font License. O pdf.js, carregado do jsDelivr ao abrir um PDF, é da Mozilla, sob a licença Apache 2.0. O Tesseract.js, carregado para ler PDF escaneado, também é Apache 2.0. O Mermaid, carregado quando há um diagrama, é MIT.
 
 ---
 
