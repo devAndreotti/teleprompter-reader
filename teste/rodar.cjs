@@ -1,6 +1,7 @@
-// Testa o leitor num navegador de verdade. Uso: npm test
+// Testa o leitor num navegador de verdade. Uso: npm test (Edge) ou npm run test:firefox.
 // Usa o Edge instalado; sem ele, o Chromium do Playwright (npx playwright install chromium).
-const { chromium } = require('playwright');
+// No Firefox: npx playwright install firefox. Os PDFs de teste continuam sendo gerados pelo Chromium.
+const { chromium, firefox } = require('playwright');
 const assert = require('assert');
 const path = require('path');
 const zlib = require('zlib');
@@ -152,6 +153,15 @@ caso('PowerPoint: slides na ordem da apresentação, com as anotações', async 
   await p.waitForFunction(() => document.querySelector('.bloco.is-atual')?.dataset.v === '2');
 });
 
+caso('PowerPoint: o texto alternativo das imagens é lido; nome de arquivo não', async (p, abrir) => {
+  const pic = (descr) => `<p:pic><p:nvPicPr><p:cNvPr id="4" name="Imagem 1" descr="${descr}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill/><p:spPr/></p:pic>`;
+  const soImagem = PPTX.map(([n, t, c]) => [n, n === 'ppt/slides/slide2.xml' ? slide(pic('Gráfico de barras com as vendas do mês. Descrição gerada automaticamente'), pic('02.png')) : t, c]);
+  await abrir('so-imagem.pptx', zip(soImagem));
+  const t = await p.textContent('#texto');
+  assert(t.includes('Imagem: Gráfico de barras com as vendas do mês') && !t.includes('02.png') && !t.includes('gerada automaticamente'), t);
+  assert.strictEqual(await p.locator('.cena__tag').first().evaluate((e) => e.childNodes[1].textContent), 'Gráfico de barras com as vendas do mês');
+});
+
 caso('PowerPoint: slide sem título usa o começo das anotações no índice', async (p, abrir) => {
   const semTitulo = PPTX.map(([n, t, c]) => [n, n === 'ppt/slides/slide1.xml' ? slide(forma('type="sldNum"', '77')) : t, c]);
   await abrir('imagens.pptx', zip(semTitulo));
@@ -197,19 +207,40 @@ ${cerca}
   await p.waitForSelector('.figura--diagrama svg, .figura--diagrama pre', { timeout: 30000 });
 });
 
-caso('voz: mudar a velocidade no meio recomeça a frase já com a nova', async (p, abrir) => {
-  await p.addInitScript(() => {
-    window.falas = [];
-    window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; this.rate = 1; } };
-    let atual = null; let fim;
-    const sintese = new EventTarget();
-    Object.assign(sintese, {
-      getVoices: () => [{ name: 'Teste', lang: 'pt-BR', localService: true }],
-      speak(u) { atual = u; window.falas.push({ t: u.text, r: u.rate }); setTimeout(() => u.onstart?.(), 10); fim = setTimeout(() => { atual = null; u.onend?.(); }, 5000); },
-      cancel() { clearTimeout(fim); const u = atual; atual = null; if (u) setTimeout(() => u.onerror?.({ error: 'interrupted' }), 0); },
-    });
-    Object.defineProperty(window, 'speechSynthesis', { value: sintese, configurable: true });
+// Voz de mentira: registra cada fala e avisa a palavra "mundo" como o Edge faz (evento boundary).
+function vozFalsa() {
+  window.falas = [];
+  window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; this.rate = 1; } };
+  let atual = null; let fim;
+  const sintese = new EventTarget();
+  Object.assign(sintese, {
+    getVoices: () => [{ name: 'Teste', lang: 'pt-BR', localService: true }],
+    speak(u) {
+      atual = u;
+      window.falas.push({ t: u.text, r: u.rate });
+      setTimeout(() => u.onstart?.(), 10);
+      const i = u.text.indexOf('mundo');
+      if (i >= 0) setTimeout(() => u.onboundary?.({ name: 'word', charIndex: i, charLength: 5 }), 40);
+      fim = setTimeout(() => { atual = null; u.onend?.(); }, 5000);
+    },
+    cancel() { clearTimeout(fim); const u = atual; atual = null; if (u) setTimeout(() => u.onerror?.({ error: 'interrupted' }), 0); },
   });
+  Object.defineProperty(window, 'speechSynthesis', { value: sintese, configurable: true });
+}
+
+caso('voz: a palavra falada fica destacada no texto', async (p, abrir) => {
+  await p.addInitScript(vozFalsa);
+  await p.reload();
+  await abrir('doc.md', MD);
+  await p.keyboard.press('n');
+  await p.waitForFunction(() => CSS.highlights.has('palavra'));
+  assert.strictEqual(await p.evaluate(() => [...CSS.highlights.get('palavra')][0].toString()), 'mundo');
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !CSS.highlights.has('palavra'));
+});
+
+caso('voz: mudar a velocidade no meio recomeça a frase já com a nova', async (p, abrir) => {
+  await p.addInitScript(vozFalsa);
   await p.reload();
   await abrir('doc.md', MD);
   await p.keyboard.press('n');
@@ -260,9 +291,23 @@ caso('colar HTML (web, Word, Docs) mantém os títulos', async (p) => {
     const d = new DataTransfer();
     d.setData('text/html', '<h2>Colado A</h2><p>um</p><h2>Colado B</h2><p>dois</p>');
     d.setData('text/plain', 'Colado A um Colado B dois');
-    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d }));
+    // O Firefox esvazia o clipboardData de um ClipboardEvent criado por script; um Ctrl+V real traz os dados.
+    const e = new Event('paste');
+    Object.defineProperty(e, 'clipboardData', { value: d });
+    window.dispatchEvent(e);
   });
   await p.waitForFunction(() => document.querySelectorAll('.cena').length === 2);
+});
+
+caso('baixar .md leva as edições, a tabela e o código', async (p, abrir) => {
+  await abrir('doc.md', MD);
+  await p.keyboard.press('e');
+  await p.locator('.bloco').first().fill('editado aqui');
+  await p.keyboard.press('Escape');
+  const [baixado] = await Promise.all([p.waitForEvent('download'), p.keyboard.press('b')]);
+  assert.strictEqual(baixado.suggestedFilename(), 'doc (editado).md');
+  const md = require('fs').readFileSync(await baixado.path(), 'utf8');
+  assert(md.includes('## Título') && md.includes('editado aqui') && !md.includes('Olá') && md.includes('| a | b |') && md.includes('const a = 1;'), md.slice(0, 300));
 });
 
 caso('edição e documento sobrevivem a recarregar', async (p, abrir) => {
@@ -297,9 +342,11 @@ caso('documento grande e tela de celular', async (p, abrir) => {
 });
 
 (async () => {
-  let navegador;
-  try { navegador = await chromium.launch({ channel: 'msedge' }); } catch { navegador = await chromium.launch(); }
-  const gerador = await navegador.newPage();
+  let edge;
+  try { edge = await chromium.launch({ channel: 'msedge' }); } catch { edge = await chromium.launch(); }
+  const navegador = process.argv.includes('firefox') ? await firefox.launch() : edge;
+  console.log(`navegador: ${navegador.browserType().name()} ${navegador.version()}`);
+  const gerador = await edge.newPage();
   await gerador.setContent('<h1 style="font:600 34px serif">Capítulo um</h1><p style="font:16px serif">Primeiro parágrafo, que termina em pala-<br>vra junta.</p><p style="font:16px serif"># import os</p><h1 style="font:600 34px serif">Capítulo dois</h1><p style="font:16px serif">Segundo capítulo do PDF.</p>');
   const pdf = { tamanho: await gerador.pdf({ format: 'A4' }) };
   // Títulos no tamanho do texto, como no padrão ABNT: só os marcadores do PDF dizem onde estão.
@@ -330,6 +377,7 @@ caso('documento grande e tela de celular', async (p, abrir) => {
     await p.close();
   }
   await navegador.close();
+  if (navegador !== edge) await edge.close();
   console.log(falhas ? `${falhas} de ${casos.length} falharam` : `todos os ${casos.length} passaram`);
   process.exit(falhas ? 1 : 0);
 })();

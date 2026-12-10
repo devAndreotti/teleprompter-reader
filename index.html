@@ -141,6 +141,7 @@ svg { flex: none; }
 .bloco--item { position: relative; padding-left: 1.05em; }
 .bloco--item::before { content: ""; position: absolute; left: .08em; top: .64em; width: .34em; height: .34em; border-radius: 50%; background: var(--accent-2); }
 .bloco.is-falando { opacity: 1; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent-2) 60%, transparent); text-decoration-thickness: .06em; text-underline-offset: .22em; }
+::highlight(palavra) { background-color: color-mix(in srgb, var(--accent) 62%, transparent); color: #fff; }
 .rolo strong { color: var(--accent-3); font-weight: 650; }
 .rolo:not(.is-editando) .bloco { cursor: pointer; }
 .rolo.is-editando p.bloco { opacity: 1; outline: 1px dashed color-mix(in srgb, var(--warn) 45%, var(--border)); outline-offset: 4px; border-radius: 6px; cursor: text; }
@@ -236,6 +237,9 @@ svg { flex: none; }
 .gaveta__nota { margin: -4px 0 12px; font-size: 13px; line-height: 1.45; color: var(--text-3); }
 .gaveta__nota:empty { display: none; }
 .gaveta__nota.is-alerta { color: var(--warn); }
+.gaveta__nota b { color: var(--text-2); font-weight: 600; }
+.nota__botao { display: block; margin-top: 8px; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--accent-3); font: 500 13px var(--sans); }
+.nota__botao:hover { border-color: var(--accent-2); }
 .campo { display: grid; gap: 6px; margin-bottom: 12px; font-size: 13px; color: var(--text-3); }
 .campo select { height: 38px; padding: 0 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); color: var(--text); font: 14px var(--sans); }
 .campo--faixa > span { display: flex; justify-content: space-between; align-items: baseline; }
@@ -415,6 +419,7 @@ body.is-arrastando .solte { opacity: 1; transform: translate(-50%, -50%) scale(1
   <symbol id="i-imagem" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></g></symbol>
   <symbol id="i-ler" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></g></symbol>
   <symbol id="i-setas" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M9 8l-4 4 4 4M15 8l4 4-4 4"/></g></symbol>
+  <symbol id="i-baixar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></g></symbol>
   <symbol id="i-ajustar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></g></symbol>
 </svg>
 
@@ -440,6 +445,7 @@ body.is-arrastando .solte { opacity: 1; transform: translate(-50%, -50%) scale(1
     <button class="btn" type="button" id="btnAbrir" aria-label="Abrir outro arquivo"><svg><use href="#i-abrir"/></svg><span class="rotulo">Abrir arquivo</span></button>
     <button class="btn" type="button" id="btnEditar" aria-label="Editar texto"><svg><use href="#i-lapis"/></svg><span class="rotulo">Editar texto</span></button>
     <button class="btn" type="button" id="btnRestaurar" hidden>Restaurar original</button>
+    <button class="btn" type="button" id="btnBaixar" aria-label="Baixar o texto em .md (B)" title="Baixar o texto em .md, com as edições (B)"><svg><use href="#i-baixar"/></svg><span class="rotulo">Baixar .md</span></button>
     <button class="btn" type="button" id="btnVisual" hidden aria-label="Ver o slide ou a página (S)"><svg><use href="#i-slides"/></svg><span id="btnVisualRotulo">Slide</span><kbd>S</kbd></button>
     <span class="espaco"></span>
     <button class="btn" type="button" id="btnOuvir" aria-label="Ouvir o texto"><svg><use href="#i-fone"/></svg><span class="rotulo">Ouvir</span></button>
@@ -547,6 +553,7 @@ body.is-arrastando .solte { opacity: 1; transform: translate(-50%, -50%) scale(1
       <section class="atalho-card" style="--i:3"><h3><svg><use href="#i-ajustar"/></svg>Ajustar</h3><dl>
         <dt><kbd>K</kbd></dt><dd>trocar a cor de destaque</dd>
         <dt><kbd>E</kbd></dt><dd>editar o texto (fica salvo neste navegador)</dd>
+        <dt><kbd>B</kbd></dt><dd>baixar o texto em .md, com as edições</dd>
         <dt><kbd>Esc</kbd></dt><dd>fechar o que estiver aberto</dd>
       </dl></section>
     </div>
@@ -691,6 +698,12 @@ function imagem(l) {
   return at('src') ? { alt: at('alt'), src: at('src') } : null;
 }
 
+// Texto alternativo que vale a pena ler: sem nome de arquivo ("01.png"), nome genérico ("Imagem 3") nem o aviso do PowerPoint.
+function textoAlt(s) {
+  const t = (s || '').replace(/\s*(Descrição gerada automaticamente|Description automatically generated)\.?\s*$/i, '').replace(/\s+/g, ' ').trim();
+  return /\.(png|jpe?g|gif|svg|emf|wmf|bmp|webp|tiff?)$/i.test(t) || /^(picture|imagem|image|figura|foto|gráfico)\s*\d*$/i.test(t) ? '' : t;
+}
+
 // Blocos com texto para ler; os outros são código, imagem, diagrama ou a marca do slide/página.
 const temTexto = (b) => b.tipo === 'p' || b.tipo === 'li' || b.tipo === 'tabela';
 const palavrasDe = (b) => (b.tipo === 'tabela' ? palavras(b.linhas.flat().join(' ')) : temTexto(b) ? palavras(b.t) : 0);
@@ -747,8 +760,8 @@ function emPartes(blocos) {
   const cenas = [];
   let n = PPM;
   for (const b of blocos) {
-    if (n >= PPM && b.tipo !== 'marca') { cenas.push({ titulo: `Parte ${cenas.length + 1}`, blocos: [] }); n = 0; }
-    if (!cenas.length) cenas.push({ titulo: 'Parte 1', blocos: [] });
+    if (n >= PPM && b.tipo !== 'marca') { cenas.push({ titulo: `Parte ${cenas.length + 1}`, blocos: [], auto: true }); n = 0; }
+    if (!cenas.length) cenas.push({ titulo: 'Parte 1', blocos: [], auto: true });
     cenas.at(-1).blocos.push(b);
     n += palavrasDe(b);
   }
@@ -896,7 +909,7 @@ function docxParaMd(z) {
       else if (filho(pPr, 'numPr')) linhas.push(`- ${t}`);
       else linhas.push(literal(t), '');
       // Imagens do parágrafo: a:blip aponta para word/media pelo relacionamento.
-      const alt = (el.getElementsByTagName('wp:docPr')[0]?.getAttribute('descr') || '').replace(/[[\]\n]/g, ' ');
+      const alt = textoAlt(el.getElementsByTagName('wp:docPr')[0]?.getAttribute('descr')).replace(/[[\]]/g, ' ');
       for (const blip of el.getElementsByTagName('a:blip')) {
         const alvo = midia[blip.getAttribute('r:embed')]?.alvo;
         if (alvo && z[alvo] instanceof Blob) linhas.push(`![${alt}](rec:${alvo})`, '');
@@ -936,13 +949,17 @@ function pptxParaMd(z) {
     const corpo = formas.filter((sp) => sp !== tit).flatMap(textos);
     const rel = Object.values(relacoes(z, nome)).find((r) => r.tipo.endsWith('/notesSlide'));
     const notas = rel && typeof z[rel.alvo] === 'string' ? [...xml(z[rel.alvo]).getElementsByTagName('p:sp')].filter((sp) => tipo(sp) === 'body').flatMap(textos) : [];
-    // Slide sem título (comum quando o slide é uma imagem): a primeira linha curta do slide, ou o começo das anotações.
+    // Texto alternativo das imagens do slide: num slide que é só imagem, é o que existe para ler.
+    const alts = [...slide.getElementsByTagName('p:pic')].map((pic) => textoAlt(pic.getElementsByTagName('p:cNvPr')[0]?.getAttribute('descr'))).filter(Boolean);
+    // Slide sem título (comum quando o slide é uma imagem): a primeira linha curta do slide, o começo das anotações ou o texto alternativo.
     let titulo = tit && textos(tit).join(' ');
     if (!titulo && corpo[0]?.length <= 80) titulo = corpo.shift();
     if (!titulo && notas[0]) titulo = resumo(notas[0]);
+    if (!titulo && alts[0]) titulo = resumo(alts[0]);
     linhas.push(`## ${titulo || `Slide ${i + 1}`}`, `<!-- visual:${i + 1} -->`, '');
     corpo.forEach((x) => linhas.push(`- ${x}`));
     linhas.push('');
+    alts.forEach((x) => linhas.push(literal(`Imagem: ${x}`), ''));
     for (const tr of slide.getElementsByTagName('a:tr')) linhas.push(`| ${[...tr.getElementsByTagName('a:tc')].map((tc) => textos(tc).join(' ').replace(/\|/g, '\\|')).join(' | ')} |`);
     linhas.push('');
     notas.forEach((x) => linhas.push(literal(x), ''));
@@ -1316,9 +1333,10 @@ function bloco(chave, b, v) {
   if (b.tipo === 'codigo') return `<pre class="codigo">${escapar(b.t)}</pre>`;
   if (b.tipo === 'img') {
     const src = fonteImagem(b.src);
-    const img = src ? `<img src="${escapar(src)}" alt="${escapar(b.t)}">`
+    const alt = textoAlt(b.t);
+    const img = src ? `<img src="${escapar(src)}" alt="${escapar(alt)}">`
       : `<span class="figura__falta"><svg><use href="#i-imagem"/></svg>${escapar(nomeArquivo(b.src).slice(0, 60) || 'imagem')}: arraste a imagem junto com o arquivo para ela aparecer</span>`;
-    return `<figure class="bloco figura" data-chave="${chave}"${dv}>${img}${b.t && src ? `<figcaption>${escapar(b.t)}</figcaption>` : ''}</figure>`;
+    return `<figure class="bloco figura" data-chave="${chave}"${dv} data-alt="${escapar(alt)}">${img}${alt && src ? `<figcaption>${escapar(alt)}</figcaption>` : ''}</figure>`;
   }
   if (b.tipo === 'mermaid') return `<figure class="bloco figura figura--diagrama" data-chave="${chave}"${dv} data-mermaid="${escapar(b.t)}"><div class="visual-carregando visual-carregando--baixo"></div></figure>`;
   if (b.tipo === 'tabela') {
@@ -1592,6 +1610,47 @@ $('#btnRestaurar').addEventListener('click', () => {
   avisar('Texto original restaurado');
 });
 
+// O texto como está agora, com as edições, vira um .md: serve também para converter PowerPoint, PDF e Word.
+function paraMarkdown() {
+  const deHtml = (s) => {
+    const d = document.createElement('div');
+    d.innerHTML = s;
+    d.querySelectorAll('strong').forEach((x) => x.replaceWith(`**${x.textContent}**`));
+    return d.textContent.replace(/\s+/g, ' ').trim();
+  };
+  const cerca = '```';
+  const saida = [];
+  CENAS.forEach((c) => {
+    if (!c.auto) saida.push(`## ${c.titulo}`, '');
+    c.blocos.forEach((b, j) => {
+      const editado = estado.textos[`${c.id}:${j}`];
+      const t = editado !== undefined ? deHtml(editado) : b.t;
+      if (b.tipo === 'p' && t) saida.push(literal(t), '');
+      else if (b.tipo === 'li' && t) saida.push(`- ${t}`, '');
+      else if (b.tipo === 'codigo' || b.tipo === 'mermaid') saida.push(cerca + (b.tipo === 'mermaid' ? 'mermaid' : ''), b.t, cerca, '');
+      else if (b.tipo === 'img') saida.push(`![${b.t}](${b.src.startsWith('rec:') ? nomeArquivo(b.src) : b.src})`, '');
+      else if (b.tipo === 'tabela') {
+        b.linhas.forEach((l, r) => {
+          saida.push(`| ${l.map((x) => x.replace(/\|/g, '\\|')).join(' | ')} |`);
+          if (r === 0) saida.push(`|${' --- |'.repeat(l.length)}`);
+        });
+        saida.push('');
+      }
+    });
+  });
+  return saida.join('\n');
+}
+function baixarMd() {
+  if (!DOC) return;
+  const base = DOC.nome.replace(/\.[^.]+$/, '');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([paraMarkdown()], { type: 'text/markdown;charset=utf-8' }));
+  a.download = `${base}${/\.(md|markdown|mdx)$/i.test(DOC.nome) ? ' (editado)' : ''}.md`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  avisar(`Baixei ${a.download}`, 2500);
+}
+
 let focoAntes = null;
 function abrirVeu(id) {
   if (!algumVeuAberto()) focoAntes = document.activeElement;
@@ -1646,16 +1705,63 @@ const narrador = {
   falando: false,
 };
 const temVoz = 'speechSynthesis' in window;
-const PRONUNCIA = [[/["“”]/g, ''], [/\s·\s/g, ', ']];
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const nomeVoz = (v) => v.name.replace(/^Microsoft\s+/, '').replace(/\s+-\s+.*$/, '');
 const vozAtual = () => narrador.vozes.find((v) => v.name === narrador.voz) || narrador.vozes[0];
 
-function textoFalado(b) {
-  if (b.matches('tr')) return [...b.cells].map((c) => c.textContent.trim()).filter(Boolean).join(', ').replace(/([^.!?])$/, '$1.');
-  if (b.matches('.figura')) return b.querySelector('figcaption')?.textContent.trim() || '';
-  return PRONUNCIA.reduce((t, [re, rep]) => t.replace(re, rep), b.textContent).replace(/\s+/g, ' ').trim();
+// O que a voz lê no bloco, com a posição de cada letra no documento (para destacar a palavra falada).
+// Aspas saem e " · " vira vírgula; numa linha de tabela, as células viram uma frase; numa figura, o texto alternativo.
+function falaComMapa(b) {
+  const texto = [];
+  const pos = [];
+  const por = (c, onde) => { texto.push(c); pos.push(onde); };
+  const andar = (raiz) => {
+    const n0 = texto.length;
+    let espaco = false;
+    const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+    for (let no = w.nextNode(); no; no = w.nextNode()) {
+      for (let i = 0; i < no.data.length; i += 1) {
+        const c = no.data[i];
+        if (/["“”]/.test(c)) continue;
+        if (/\s/.test(c)) { espaco = true; continue; }
+        if (c === '·' && espaco) { por(',', [no, i]); continue; }
+        if (espaco && texto.length > n0) por(' ', [no, i]);
+        espaco = false;
+        por(c, [no, i]);
+      }
+    }
+  };
+  const solto = (s) => [...s].forEach((c) => por(c, null));
+  if (b.matches('tr')) {
+    for (const cel of b.cells) {
+      const n = texto.length;
+      andar(cel);
+      if (n && texto.length > n) { texto.splice(n, 0, ',', ' '); pos.splice(n, 0, null, null); }
+    }
+    if (texto.length && !/[.!?]/.test(texto.at(-1))) solto('.');
+  } else if (b.matches('.figura')) {
+    const alt = b.dataset.alt || '';
+    const legenda = b.querySelector('figcaption');
+    if (alt) { solto('Imagem: '); if (legenda) andar(legenda); else solto(alt); }
+  } else andar(b);
+  return { texto: texto.join(''), pos };
 }
+
+// Palavra falada destacada com a Custom Highlight API, sem mexer no HTML do texto.
+// Depende da voz avisar cada palavra (evento boundary); sem isso, fica só a frase sublinhada.
+const temDestaque = typeof Highlight === 'function' && 'highlights' in CSS;
+function destacarPalavra(m, ini, fim) {
+  if (!temDestaque) return;
+  const trecho = m.pos.slice(ini, fim);
+  const a = trecho.find(Boolean);
+  const z = trecho.findLast(Boolean);
+  if (!a || !z || !a[0].isConnected) return;
+  const r = new Range();
+  r.setStart(a[0], a[1]);
+  r.setEnd(z[0], z[1] + 1);
+  CSS.highlights.set('palavra', new Highlight(r));
+}
+function apagarPalavra() { if (temDestaque) CSS.highlights.delete('palavra'); }
 
 function carregarVozes() {
   if (!temVoz) return;
@@ -1690,9 +1796,15 @@ function mostrarNotaVoz() {
   const v = vozAtual();
   const nota = $('#notaVoz');
   const rapido = v && !v.localService && narrador.taxa > 2;
-  nota.textContent = !v || v.localService ? '' : rapido
-    ? 'Esta voz é online e não passa de 2×. Para ir mais rápido, escolha uma voz deste computador.'
-    : 'Voz online: soa mais natural, precisa de internet e vai até 2×.';
+  // Antônio e Francisca (vozes "Natural" da Microsoft) só existem no Edge; Firefox e Chrome mostram as do sistema.
+  const semNaturais = !narrador.vozes.some((x) => /natural/i.test(x.name));
+  if (rapido) nota.textContent = 'Esta voz é online e não passa de 2×. Para ir mais rápido, escolha uma voz deste computador.';
+  else if (v && !v.localService) nota.textContent = 'Voz online: soa mais natural, precisa de internet e vai até 2×.';
+  else if (semNaturais && /\bEdg\//.test(navigator.userAgent)) nota.textContent = 'Antônio e Francisca, as vozes mais naturais, precisam de internet. Confira a conexão e recarregue a página.';
+  else if (semNaturais) {
+    nota.innerHTML = 'Antônio e Francisca, as vozes mais naturais, só aparecem no <b>Microsoft Edge</b>. Neste navegador ficam as vozes instaladas no computador.'
+      + (/^https?:/.test(location.protocol) ? ' <button class="nota__botao" type="button" data-copiar>Copiar o endereço para abrir no Edge</button>' : '');
+  } else nota.textContent = '';
   nota.classList.toggle('is-alerta', Boolean(rapido));
 }
 
@@ -1706,6 +1818,7 @@ function calarVoz() {
   falaGeracao += 1;
   narrador.falando = false;
   document.body.classList.remove('is-falando');
+  apagarPalavra();
   acordar?.();
   if (temVoz) speechSynthesis.cancel();
 }
@@ -1720,17 +1833,19 @@ function vozMudou() {
     speechSynthesis.cancel();
   }, 220);
 }
-async function falar(texto) {
+async function falar(texto, aoPalavra) {
   const g = falaGeracao;
   narrador.falando = true;
   document.body.classList.add('is-falando');
   try {
-    let resto = texto.trim();
+    const tudo = texto.trim();
+    let resto = tudo;
     let total = 0;
     while (resto) {
       const frase = resto.split(narrador.pausaVirgula > 0 ? /(?<=[.!?:;,])\s+/ : /(?<=[.!?:;])\s+/)[0];
       const a = ajuste;
-      const d = await falarParte(frase);
+      const desloc = tudo.length - resto.length;
+      const d = await falarParte(frase, aoPalavra && ((i, n) => aoPalavra(desloc + i, desloc + i + n)));
       if (g !== falaGeracao) return -2;
       if (a !== ajuste) continue; // opções mudaram: a mesma frase de novo
       if (d < 0) return d;
@@ -1744,11 +1859,11 @@ async function falar(texto) {
     }
     return total;
   } finally {
-    if (g === falaGeracao) { narrador.falando = false; document.body.classList.remove('is-falando'); }
+    if (g === falaGeracao) { narrador.falando = false; document.body.classList.remove('is-falando'); apagarPalavra(); }
   }
 }
 
-function falarParte(frase) {
+function falarParte(frase, aoPalavra) {
   return new Promise((resolve) => {
     if (!temVoz || !frase) { resolve(0); return; }
     const u = new SpeechSynthesisUtterance(frase);
@@ -1763,6 +1878,11 @@ function falarParte(frase) {
     // Sem o evento de fim, segue depois de um tempo folgado.
     const limite = setTimeout(() => fim(frase.length * 0.065 / narrador.taxa), 20000 + frase.length * 180 / Math.min(2, narrador.taxa));
     u.onstart = () => { t0 = performance.now(); };
+    u.onboundary = (e) => {
+      if (!aoPalavra || (e.name && e.name !== 'word')) return;
+      const n = e.charLength || (frase.slice(e.charIndex).match(/^[^\s.,;:!?)]+/) || [''])[0].length;
+      if (n) aoPalavra(e.charIndex, n);
+    };
     u.onend = () => fim(t0 ? (performance.now() - t0) / 1000 : 0);
     u.onerror = (e) => fim(e.error === 'interrupted' || e.error === 'canceled' ? -2 : -1);
     speechSynthesis.speak(u);
@@ -1785,6 +1905,7 @@ function vozFalhou() {
 }
 
 function marcarFalando(b) {
+  apagarPalavra();
   texto.querySelectorAll('.is-falando').forEach((x) => x.classList.remove('is-falando'));
   if (b) b.classList.add('is-falando');
 }
@@ -1809,8 +1930,10 @@ async function ouvirFrase() {
   definirRolagem(false);
   marcarFalando(b);
   $('#estadoVoz').textContent = 'Falando o trecho da faixa…';
-  let r = await falar(textoFalado(b));
-  if (r === -1 && vozFalhou()) r = await falar(textoFalado(b));
+  const m = falaComMapa(b);
+  const palavra = (i, f) => destacarPalavra(m, i, f);
+  let r = await falar(m.texto, palavra);
+  if (r === -1 && vozFalhou()) r = await falar(m.texto, palavra);
   marcarFalando(null);
   $('#estadoVoz').textContent = '';
 }
@@ -1829,9 +1952,10 @@ async function narrar(inicio) {
     const b = blocos[i];
     centralizarBloco(b);
     marcarFalando(b);
-    const fala = textoFalado(b);
-    // Figura ou diagrama sem legenda: para um pouco, para dar tempo de olhar.
-    const dur = fala ? await falar(fala) : b.querySelector('img') || b.matches('[data-mermaid]') ? await pausa(1600).then(() => 0) : 0;
+    const m = falaComMapa(b);
+    const fala = m.texto;
+    // Figura ou diagrama sem texto alternativo: para um pouco, para dar tempo de olhar.
+    const dur = fala ? await falar(fala, (ini, fim) => destacarPalavra(m, ini, fim)) : b.querySelector('img') || b.matches('[data-mermaid]') ? await pausa(1600).then(() => 0) : 0;
     if (token !== narrador.token) return;
     if (dur === -1) { if (vozFalhou()) continue; break; }
     if (narrador.modo === 'repetir' && fala) {
@@ -1911,6 +2035,11 @@ function montarPainelVoz() {
     guarda.gravar('vozModo', narrador.modo);
     mostrarModo();
   }));
+  $('#notaVoz').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-copiar]')) return;
+    navigator.clipboard.writeText(location.href.split('#')[0])
+      .then(() => avisar('Endereço copiado: cole na barra do Edge.', 3500), () => avisar(location.href.split('#')[0], 8000));
+  });
   $('#btnOuvirFrase').addEventListener('click', ouvirFrase);
   $('#btnNarrar').addEventListener('click', narrar);
   if (temVoz) {
@@ -2133,6 +2262,7 @@ function iniciar() {
     ({ 'mais-lento': () => mudarRitmo(-10), 'mais-rapido': () => mudarRitmo(10), 'letra-menor': () => mudarLetra(-4), 'letra-maior': () => mudarLetra(4) })[b.dataset.acao]();
   }));
   $('#btnEditar').addEventListener('click', alternarEdicao);
+  $('#btnBaixar').addEventListener('click', baixarMd);
   $('#btnOuvir').addEventListener('click', () => alternarGaveta('gavetaVoz'));
   $('#btnCor').addEventListener('click', () => alternarGaveta('gavetaCor'));
   $('#btnAjuda').addEventListener('click', () => abrirVeu('veuAjuda'));
@@ -2163,7 +2293,7 @@ function iniciar() {
       ArrowRight: () => irRelativo(1), PageDown: () => irRelativo(1), ArrowLeft: () => irRelativo(-1), PageUp: () => irRelativo(-1),
       '+': () => mudarLetra(4), '=': () => mudarLetra(4), '-': () => mudarLetra(-4), _: () => mudarLetra(-4),
       e: alternarEdicao, a: abrirEntrada, h: () => abrirVeu('veuAjuda'), v: ouvirFrase, n: narrar, s: () => abrirVisor(),
-      o: () => alternarGaveta('gavetaVoz'), k: trocarCorSeguinte,
+      o: () => alternarGaveta('gavetaVoz'), k: trocarCorSeguinte, b: baixarMd,
     };
     if (acoes[k]) { e.preventDefault(); acoes[k](); }
   });
