@@ -398,9 +398,23 @@ caso('celular: painel vira gaveta e a barra guarda o resto em Mais', async (p, a
   await abrir('grande.md', secoes(8));
   await p.waitForFunction(() => getComputedStyle(document.querySelector('#lado')).visibility === 'hidden');
   assert(await p.isHidden('#btnAbrir'));
+  assert((await p.locator('.tp__base').boundingBox()).height < 64, 'a barra fica numa linha só');
   await p.click('#btnMais');
   assert(await p.isVisible('#btnAbrir'));
+  assert.strictEqual(await p.textContent('#btnCor .rotulo'), 'Aparência');
+  // Escolher na folha fecha ela e abre a gaveta; Esc fecha a folha.
+  await p.click('#btnEnsaio');
+  await p.waitForSelector('#gavetaEnsaio:not([hidden])');
+  assert(!(await p.evaluate(() => document.body.classList.contains('is-mais'))));
+  await p.keyboard.press('Escape');
   await p.click('#btnMais');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#btnAbrir', { state: 'hidden' });
+  // Na tela larga os botões voltam para a barra, na ordem de antes.
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.waitForFunction(() => document.querySelector('#btnAbrir').parentElement.matches('.tp__base'));
+  assert(await p.evaluate(() => document.querySelector('#btnAbrir').nextElementSibling.id === 'btnEditar'));
+  await p.setViewportSize({ width: 390, height: 844 });
   await p.click('#btnLado');
   await p.waitForFunction(() => getComputedStyle(document.querySelector('#lado')).visibility === 'visible');
   await p.click('.indice button:nth-child(4)');

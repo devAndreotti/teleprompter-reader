@@ -175,7 +175,7 @@ As imagens com caminho relativo vêm da mesma pasta do documento. O site do docu
 
 ### Celular e tablet
 
-Abaixo de 1000 px de largura, o painel do lado vira gaveta (botão do painel ou `L`) e a barra de baixo guarda os botões menos usados em **Mais**. Deslize o dedo para os lados no texto para trocar de parte, e toque no texto para pausar a rolagem.
+Abaixo de 1000 px de largura, o painel do lado vira gaveta (botão do painel ou `L`) e a barra de baixo fica numa linha só: o botão **Mais** abre uma folha com os outros botões, cada um com o nome escrito. Deslize o dedo para os lados no texto para trocar de parte, e toque no texto para pausar a rolagem.
 
 ### Vozes por navegador
 

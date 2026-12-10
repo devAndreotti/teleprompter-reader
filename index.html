@@ -282,6 +282,9 @@ body.is-quieto .tp__base { opacity: 0; transform: translateY(100%); pointer-even
 .btn.is-gravando { border-color: var(--bad); }
 .btn.is-gravando svg { color: var(--bad); animation: pisca 1.2s ease-in-out infinite; }
 .btn--mais { display: none; }
+.folha { display: none; }
+.tp__base > .btn--icone .rotulo { display: none; }
+.interrogacao { font-weight: 600; }
 .regressiva { font-family: var(--mono); font-size: 24px; font-weight: 500; letter-spacing: -.02em; padding: 2px 12px; border-radius: 10px; background: var(--surface); white-space: nowrap; }
 .regressiva small { margin-right: 8px; font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
 .regressiva.is-quase { color: var(--warn); }
@@ -507,9 +510,26 @@ body.is-arrastando .solte { opacity: 1; transform: translate(-50%, -50%) scale(1
   body.is-lado-aberto .lado-fundo { display: block; position: fixed; inset: 0; z-index: 43; background: rgba(8, 8, 12, .55); animation: surge .2s ease both; }
   .lado__fechar { display: inline-flex; position: absolute; top: 10px; right: 10px; z-index: 1; }
   .card--agora .agora__olho { padding-right: 44px; }
-  .tp__base .extra, .tp__base .sep { display: none !important; }
-  body.is-mais .tp__base .extra:not([hidden]):not(.sep) { display: inline-flex !important; }
+  .tp__base { position: relative; flex-wrap: nowrap; }
+  .tp__base > .sep { display: none; }
   .btn--mais { display: inline-flex; }
+  /* Velocidade numa pílula só: −, valor e + juntos. */
+  .grupo { gap: 0; padding: 2px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+  .grupo .btn { background: transparent; border-color: transparent; height: 32px; width: 34px; }
+  .grupo .btn:hover { background: var(--surface-2, var(--bg-2)); }
+  .grupo .valor, .grupo .valor-par { color: var(--text); }
+  /* "Mais" abre uma folha acima da barra, com o nome de cada botão (no toque não há dica). */
+  .folha { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; position: absolute; right: 10px; bottom: calc(100% + 10px); z-index: 36; width: min(420px, calc(100% - 20px)); transform-origin: bottom right; padding: 12px; border-radius: 18px; background: var(--bg-2); border: 1px solid var(--border); box-shadow: 0 -18px 50px rgba(0, 0, 0, .45); opacity: 0; transform: translateY(14px); visibility: hidden; transition: opacity .18s, transform .24s var(--suave), visibility 0s .24s; }
+  body.is-mais .folha { opacity: 1; transform: none; visibility: visible; transition: opacity .18s, transform .24s var(--suave); }
+  .folha > .btn { flex-direction: column; justify-content: center; gap: 6px; width: auto; height: 68px; padding: 8px 4px; border-radius: 12px; font-size: 12.5px; line-height: 1.15; white-space: normal; text-align: center; }
+  .folha > .btn svg { width: 20px; height: 20px; }
+  .folha > .btn .rotulo { display: block; }
+  .folha > .btn .bolinha { width: 20px; height: 20px; }
+  .folha .interrogacao { font-size: 18px; line-height: 20px; }
+  .folha > .grupo { grid-column: 1 / -1; padding: 4px 4px 4px 14px; }
+  .folha > .grupo > span:first-child { display: inline; margin: 0 auto 0 0; font: 500 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); }
+  .folha > .grupo .btn { width: 48px; height: 38px; font-size: 15px; }
+  .folha > .grupo .valor { min-width: 3em; text-align: center; }
 }
 @media (max-width: 980px) {
   .entrada__grade { grid-template-columns: minmax(0, 1fr); padding-top: 40px; }
@@ -529,7 +549,11 @@ body.is-arrastando .solte { opacity: 1; transform: translate(-50%, -50%) scale(1
 }
 @media (max-width: 700px) {
   .tp__base { gap: 6px; padding: 8px 10px; }
+  .tp__base > .btn { height: 40px; }
+  .tp__base > .btn--icone { width: 40px; }
   .btn--play { min-width: 0; }
+  /* Com o botão do slide na barra não sobra lugar para o nome do Rolar: fica só o ícone. */
+  .tp__base:has(#btnVisual:not([hidden])) #btnPlay > span { display: none; }
   .tp__base .btn kbd, #btnVisualRotulo, .valor-par small { display: none; }
   .regressiva { font-size: 16px; }
 }
@@ -589,19 +613,20 @@ body.is-arrastando .solte { opacity: 1; transform: translate(-50%, -50%) scale(1
     <span class="sep extra"></span>
     <button class="btn extra" type="button" id="btnAbrir" aria-label="Abrir outro arquivo" data-dica="Abrir outro arquivo, um link ou um recente" data-tecla="A"><svg><use href="#i-abrir"/></svg><span class="rotulo">Abrir arquivo</span></button>
     <button class="btn extra" type="button" id="btnEditar" aria-label="Editar texto" data-dica="Editar o texto (fica salvo neste navegador)" data-tecla="E"><svg><use href="#i-lapis"/></svg><span class="rotulo">Editar texto</span></button>
-    <button class="btn" type="button" id="btnRestaurar" hidden>Restaurar original</button>
+    <button class="btn extra" type="button" id="btnRestaurar" hidden>Restaurar original</button>
     <button class="btn extra" type="button" id="btnBaixar" aria-label="Baixar o texto em .md" data-dica="Baixar o texto em .md, com as edições" data-tecla="B"><svg><use href="#i-baixar"/></svg><span class="rotulo">Baixar .md</span></button>
     <button class="btn" type="button" id="btnVisual" hidden aria-label="Ver o slide ou a página" data-dica="Ver o slide ou a página do trecho em tamanho grande" data-tecla="S"><svg><use href="#i-slides"/></svg><span id="btnVisualRotulo">Slide</span><kbd>S</kbd></button>
-    <button class="btn btn--icone extra" type="button" id="btnJanela" hidden aria-label="Slides em outra janela" data-dica="Abrir os slides em outra janela, para o projetor" data-tecla="J"><svg><use href="#i-janela"/></svg></button>
+    <button class="btn btn--icone extra" type="button" id="btnJanela" hidden aria-label="Slides em outra janela" data-dica="Abrir os slides em outra janela, para o projetor" data-tecla="J"><svg><use href="#i-janela"/></svg><span class="rotulo">Outra janela</span></button>
     <span class="espaco"></span>
     <button class="btn extra" type="button" id="btnEnsaio" aria-label="Ensaio cronometrado" data-dica="Ensaio: tempo-alvo, tempo de cada parte e gravação da sua voz" data-tecla="G"><svg><use href="#i-cronometro"/></svg><span class="rotulo">Ensaio</span></button>
     <button class="btn" type="button" id="btnOuvir" aria-label="Ouvir o texto" data-dica="Voz que lê o texto: voz, língua, velocidade e pausas" data-tecla="O"><svg><use href="#i-fone"/></svg><span class="rotulo">Ouvir</span></button>
-    <button class="btn btn--icone extra" type="button" id="btnCor" aria-label="Aparência" data-dica="Aparência: cor, tema claro, letra, linhas e espelho"><span class="bolinha"></span></button>
+    <button class="btn btn--icone extra" type="button" id="btnCor" aria-label="Aparência" data-dica="Aparência: cor, tema claro, letra, linhas e espelho"><span class="bolinha"></span><span class="rotulo">Aparência</span></button>
     <button class="btn btn--icone" type="button" id="btnLado" aria-label="Painel do lado" aria-controls="lado" data-tecla="L"><svg><use href="#i-lado"/></svg></button>
-    <button class="btn btn--icone extra" type="button" id="btnFoco" aria-label="Modo foco" data-dica="Modo foco: só o texto; as barras somem até o mouse mexer" data-tecla="Z"><svg><use href="#i-foco"/></svg></button>
-    <button class="btn btn--icone extra" type="button" id="btnTelaCheia" aria-label="Tela cheia" data-dica="Tela cheia" data-tecla="F"><svg><use href="#i-tela"/></svg></button>
-    <button class="btn btn--icone extra" type="button" id="btnAjuda" aria-label="Atalhos do teclado" data-dica="Todos os atalhos do teclado" data-tecla="?">?</button>
-    <button class="btn btn--icone btn--mais" type="button" id="btnMais" aria-label="Mais opções" aria-expanded="false"><svg><use href="#i-mais"/></svg></button>
+    <button class="btn btn--icone extra" type="button" id="btnFoco" aria-label="Modo foco" data-dica="Modo foco: só o texto; as barras somem até o mouse mexer" data-tecla="Z"><svg><use href="#i-foco"/></svg><span class="rotulo">Modo foco</span></button>
+    <button class="btn btn--icone extra" type="button" id="btnTelaCheia" aria-label="Tela cheia" data-dica="Tela cheia" data-tecla="F"><svg><use href="#i-tela"/></svg><span class="rotulo">Tela cheia</span></button>
+    <button class="btn btn--icone extra" type="button" id="btnAjuda" aria-label="Atalhos do teclado" data-dica="Todos os atalhos do teclado" data-tecla="?"><b class="interrogacao">?</b><span class="rotulo">Ajuda</span></button>
+    <button class="btn btn--icone btn--mais" type="button" id="btnMais" aria-label="Mais opções" aria-expanded="false" aria-controls="folhaMais"><svg><use href="#i-mais"/></svg></button>
+    <div class="folha" id="folhaMais" role="group" aria-label="Mais opções"></div>
   </footer>
 </div>
 
@@ -2044,7 +2069,8 @@ const GAVETAS = [['gavetaVoz', 'btnOuvir'], ['gavetaCor', 'btnCor'], ['gavetaEns
 function fecharGavetas() {
   GAVETAS.forEach(([g, b]) => {
     const gaveta = $(`#${g}`);
-    if (gaveta.contains(document.activeElement)) $(`#${b}`).focus();
+    // O botão pode estar na folha do "Mais", já fechada: aí o foco vai para o próprio "Mais".
+    if (gaveta.contains(document.activeElement)) ($(`#${b}`).closest('.folha') && !document.body.classList.contains('is-mais') ? $('#btnMais') : $(`#${b}`)).focus();
     gaveta.hidden = true;
     $(`#${b}`).classList.remove('is-ligado');
   });
@@ -2494,6 +2520,21 @@ function mostrarBtnLado() {
 }
 
 // Tela cheia e modo foco: no foco ficam só o texto e a faixa; as barras somem e voltam quando o mouse mexe.
+// Tela estreita: os botões guardados vão para a folha do "Mais"; na larga voltam ao lugar deles na barra.
+let guardados = null;
+function arrumarBase() {
+  guardados ||= [...document.querySelectorAll('.tp__base .extra:not(.sep)')].map((el) => [el, document.createComment('')]);
+  guardados.forEach(([el, marca]) => {
+    if (telaEstreita.matches) { if (!marca.parentNode) el.before(marca); $('#folhaMais').append(el); }
+    else if (marca.parentNode) marca.replaceWith(el);
+  });
+  if (!telaEstreita.matches) alternarMais(false);
+}
+function alternarMais(on = !document.body.classList.contains('is-mais')) {
+  document.body.classList.toggle('is-mais', on);
+  $('#btnMais').setAttribute('aria-expanded', String(on));
+  $('#btnMais').classList.toggle('is-ligado', on);
+}
 function alternarTelaCheia() {
   if (document.fullscreenElement) { document.exitFullscreen(); return; }
   if (!document.documentElement.requestFullscreen) { avisar('Este navegador não abre tela cheia.'); return; }
@@ -3039,7 +3080,8 @@ function iniciar() {
   const abrirEntrada = () => { pararNarracao(); definirRolagem(false); fecharVeus(); fecharLadoCelular(); montarRecentes(); entrada.hidden = false; };
   document.body.classList.toggle('is-sem-lado', guarda.ler('semLado', false));
   mostrarBtnLado();
-  telaEstreita.addEventListener('change', () => { document.body.classList.remove('is-lado-aberto'); mostrarBtnLado(); });
+  telaEstreita.addEventListener('change', () => { document.body.classList.remove('is-lado-aberto'); mostrarBtnLado(); arrumarBase(); });
+  arrumarBase();
   montarDicas();
   arrastavel(trilha);
   $('#btnLado').addEventListener('click', alternarLado);
@@ -3062,6 +3104,8 @@ function iniciar() {
     guarda.gravar(`marcas:${DOC.id}`, marcas);
   });
   $('#btnTelaCheia').addEventListener('click', alternarTelaCheia);
+  // O Safari do iPhone não abre tela cheia numa página: lá o botão some.
+  if (!document.fullscreenEnabled) $('#btnTelaCheia').hidden = true;
   document.addEventListener('fullscreenchange', () => {
     const cheia = Boolean(document.fullscreenElement);
     $('#btnTelaCheia').classList.toggle('is-ligado', cheia);
@@ -3069,11 +3113,10 @@ function iniciar() {
   });
   $('#btnFoco').addEventListener('click', alternarFoco);
   document.addEventListener('pointermove', () => { if (document.body.classList.contains('is-foco')) acordarBarras(); }, { passive: true });
-  $('#btnMais').addEventListener('click', () => {
-    const on = document.body.classList.toggle('is-mais');
-    $('#btnMais').setAttribute('aria-expanded', String(on));
-    $('#btnMais').classList.toggle('is-ligado', on);
-  });
+  $('#btnMais').addEventListener('click', () => alternarMais());
+  // Escolher algo na folha fecha ela (menos a letra, que se ajusta várias vezes); tocar fora também fecha.
+  $('#folhaMais').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.closest('.grupo')) alternarMais(false); });
+  document.addEventListener('pointerdown', (e) => { if (document.body.classList.contains('is-mais') && !e.target.closest('#folhaMais, #btnMais')) alternarMais(false); });
   // Toque: tocar no texto enquanto ele rola pausa; deslizar para os lados troca de parte.
   let toque = null;
   rolo.addEventListener('pointerdown', (e) => { toque = e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; ultimoPonteiro = e.pointerType; deslizou = false; });
@@ -3156,6 +3199,7 @@ function iniciar() {
     if (e.key === 'Escape') {
       if (estado.editando && digitando) alvo.blur();
       else if (algumVeuAberto() || algumaGavetaAberta()) fecharVeus();
+      else if (document.body.classList.contains('is-mais')) { alternarMais(false); $('#btnMais').focus(); }
       else if (document.body.classList.contains('is-lado-aberto')) fecharLadoCelular();
       else if (document.body.classList.contains('is-foco')) alternarFoco();
       return;
