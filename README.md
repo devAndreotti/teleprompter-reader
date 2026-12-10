@@ -15,6 +15,8 @@
   <img alt="pdf.js" src="https://img.shields.io/badge/pdf.js-Mozilla-ff7139?style=flat-square&logo=firefoxbrowser&logoColor=white">
   <img alt="Mermaid" src="https://img.shields.io/badge/Mermaid-diagramas-ff3670?style=flat-square&logo=mermaid&logoColor=white">
   <img alt="Playwright" src="https://img.shields.io/badge/Playwright-Edge%20e%20Firefox-2ead33?style=flat-square&labelColor=111827">
+  <img alt="axe-core" src="https://img.shields.io/badge/axe--core-acessibilidade-663399?style=flat-square&labelColor=111827">
+  <img alt="Testes" src="https://img.shields.io/github/actions/workflow/status/devAndreotti/teleprompter-reader/testes.yml?branch=main&label=testes&style=flat-square&labelColor=111827&logo=githubactions&logoColor=white">
   <img alt="Node.js" src="https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white">
   <img alt="GitHub Pages" src="https://img.shields.io/website?url=https%3A%2F%2Fdevandreotti.github.io%2Fteleprompter-reader%2F&up_message=online&down_message=fora%20do%20ar&label=GitHub%20Pages&style=flat-square&labelColor=111827&logo=github">
 </p>
@@ -45,14 +47,20 @@
 5. **Ajuste no caminho**: velocidade, tamanho da letra, voz, velocidade da fala e pausas. A mudança vale na hora, até no meio da frase.
 6. **Leve o texto embora**: `B` baixa tudo em `.md`, com as suas edições. Serve também para converter PowerPoint, PDF e Word em Markdown.
 
-Tudo roda no navegador. O arquivo não sai do computador: a internet só entra nas vozes online, em imagens que já apontam para a web e para baixar na hora o pdf.js (PDF) e o Mermaid (diagramas).
+Para apresentar, ainda tem: ensaio com tempo-alvo e tempo de cada parte (a tabela sai em `.csv`), gravação da sua voz, slides numa segunda janela para o projetor, texto espelhado para vidro de teleprompter, contagem 3, 2, 1, tela cheia e modo foco. Para ler com conforto: tema claro e alto contraste, letra Atkinson Hyperlegible, entrelinha, largura da coluna e altura da faixa de leitura, vozes em outras línguas e o botão do fone pausando a voz. A interface também existe em inglês. Passe o mouse num botão para ver o que ele faz e a tecla dele.
+
+Tudo roda no navegador. O arquivo não sai do computador: a internet só entra nas vozes online, em imagens que já apontam para a web, em documentos abertos por link e para baixar na hora o pdf.js (PDF), o Tesseract.js (PDF escaneado) e o Mermaid (diagramas). Depois da primeira visita, o leitor abre sem internet.
 
 ---
 
 ## Demo
 
 <p align="center">
-  <img src="./photo.png" alt="Teleprompter Reader com uma tabela, um diagrama e o painel da voz aberto" width="92%" />
+  <img src="./photo.png" alt="Teleprompter Reader com uma tabela e um diagrama no texto e o painel de Aparência aberto, com idioma, tema, letra e altura da faixa" width="92%" />
+</p>
+
+<p align="center">
+  <img src="./photo-celular.png" alt="O leitor no celular: barra de baixo numa linha só e, ao lado, a folha do botão Mais com os botões e seus nomes" width="56%" />
 </p>
 
 ---
@@ -90,7 +98,9 @@ flowchart LR
 - Quem tem dificuldade de leitura ou baixa visão: letra grande, uma frase por vez e a palavra falada destacada.
 - Quem grava vídeo ou apresenta e precisa de um teleprompter que mostra o slide da vez.
 - Quem quer revisar um texto ouvindo, para pegar frase truncada e repetição.
-- Quem quer ensaiar uma fala no modo "fala, eu repito".
+- Quem quer ensaiar uma fala no modo "fala, eu repito", ou cronometrar o ensaio parte por parte e ouvir a gravação.
+- Quem apresenta com projetor (slides numa segunda janela) ou com vidro de teleprompter (texto espelhado).
+- Quem lê no celular ou no tablet: o painel vira gaveta e deslizar o dedo troca de parte.
 
 ---
 
@@ -102,9 +112,15 @@ flowchart LR
 - **DOMParser** para HTML, Word e PowerPoint. Os scripts da página aberta não rodam.
 - **DecompressionStream** para abrir `.docx` e `.pptx` (zips com XML) sem biblioteca.
 - **pdf.js** (Mozilla), versão fixa, carregado só quando um PDF é aberto. Também desenha a página do trecho.
+- **Tesseract.js**, versão fixa, carregado só quando um PDF tem página que é só imagem, para ler o texto dela (OCR, em português).
 - **Mermaid**, versão fixa, carregado só quando o texto tem um diagrama.
-- **IndexedDB** para guardar o último arquivo aberto, e o slide, a página e as imagens voltarem depois de recarregar.
-- **Playwright** nos testes, no Edge e no Firefox.
+- **IndexedDB** para guardar os arquivos abertos, e o slide, a página e as imagens voltarem depois de recarregar ou de abrir um recente.
+- **Service worker** e manifesto: o leitor abre sem internet e avisa quando há versão nova.
+- **Media Session API** para o botão do fone e as teclas de mídia pausarem e retomarem a voz.
+- **MediaRecorder** para gravar a voz no ensaio, sem sair do navegador.
+- **Playwright** nos testes, no Edge e no Firefox, com **axe-core** conferindo a acessibilidade, e **GitHub Actions** rodando tudo em cada PR.
+
+A página inteira tem cerca de 750 KB, quase tudo das fontes; o GitHub Pages entrega comprimida, com uns 460 KB. Um PDF de 300 páginas abre em pouco mais de 1 s e rola sem perder quadro.
 
 ---
 
@@ -112,7 +128,7 @@ flowchart LR
 
 *   [x] **Navegador atual** - o **Edge** é o recomendado, por causa das vozes online. Firefox, Chrome e Safari também funcionam, com as vozes do sistema (veja [Vozes por navegador](#vozes-por-navegador)).
 *   [x] **Voz em português** - no Windows já vêm Daniel e Maria. Faltando, veja o passo a passo abaixo.
-*   [x] **Internet só para PDF, diagramas e vozes online** - o resto funciona offline.
+*   [x] **Internet só para PDF, PDF escaneado, diagramas, links e vozes online** - o resto funciona offline, e o leitor abre sem internet depois da primeira visita.
 *   [x] **Node.js** - só para rodar os testes.
 
 ---
@@ -129,7 +145,9 @@ npm test               # no Edge instalado
 npm run test:firefox   # no Firefox (antes: npx playwright install firefox)
 ```
 
-Sem o Edge, os testes usam o Chromium do Playwright (`npx playwright install chromium`). Os testes de PDF e de diagrama precisam de internet para baixar o pdf.js e o Mermaid.
+Sem o Edge, os testes usam o Chromium do Playwright (`npx playwright install chromium`). Os testes de PDF e de diagrama precisam de internet para baixar o pdf.js e o Mermaid. Para rodar só alguns casos, passe um trecho do nome: `SO=ensaio npm test`.
+
+No GitHub, o workflow [Testes](./.github/workflows/testes.yml) roda a suíte no Chromium e no Firefox a cada PR e a cada push na `main`.
 
 ---
 
@@ -138,11 +156,38 @@ Sem o Edge, os testes usam o Chromium do Playwright (`npx playwright install chr
 ### Fluxo diário
 
 1. Abra o [leitor](https://devandreotti.github.io/teleprompter-reader/) no navegador.
-2. Arraste o arquivo para a janela, ou clique em **Escolher arquivo**. Também dá para colar com `Ctrl+V`: vindo de página da web, Word ou Google Docs, os títulos viram partes.
+2. Arraste o arquivo para a janela, ou clique em **Escolher arquivo**. Também dá para colar com `Ctrl+V`: vindo de página da web, Word ou Google Docs, os títulos viram partes. Colar um link (um `.md` do GitHub, por exemplo) abre o documento do link.
 3. Aperte `Espaço` para rolar ou `N` para ouvir.
 4. Clique num parágrafo para ir até ele. Se a voz estiver lendo, ela continua dali.
 5. Aperte `S` para ver o slide ou a página do trecho em tamanho grande. No visor, as setas trocam e `Enter` lê a partir dali.
-6. Aperte `B` para baixar o texto em `.md`, ou `A` para abrir outro arquivo.
+6. Aperte `B` para baixar o texto em `.md`, ou `A` para abrir outro arquivo ou um recente, que volta na parte onde você parou.
+
+### Abrir por link
+
+Ponha o endereço do documento depois de `?doc=` e mande o link pronto:
+
+```text
+https://devandreotti.github.io/teleprompter-reader/?doc=https://raw.githubusercontent.com/devAndreotti/teleprompter-reader/main/README.md
+```
+
+As imagens com caminho relativo vêm da mesma pasta do documento. O site do documento precisa liberar o acesso de outras páginas (o `raw.githubusercontent.com` libera).
+
+Enquanto você lê, o endereço ganha `#parte-N` com a parte da vez. Copie o endereço da barra e quem abrir cai direto na mesma parte.
+
+### Ensaiar
+
+1. Aperte `G`, ponha o **Tempo-alvo** em minutos (vazio usa a estimativa do texto) e marque **Gravar minha voz**, se quiser.
+2. Clique em **Começar o ensaio**. No topo aparece quanto falta, e o relógio fica amarelo perto do fim e vermelho quando passa da meta.
+3. Avance as partes com `→` enquanto fala. `G` de novo encerra e mostra o tempo de cada parte contra o planejado, com a gravação para ouvir ou baixar.
+4. **Baixar a tabela (.csv)** salva parte, título, plano, real e diferença, separados por ponto e vírgula: abre direto no Excel ou no Google Planilhas.
+
+`M` marca o trecho da faixa, e a nota de cada marcador fica no painel do lado, salva por documento. `J` abre os slides ou as páginas numa segunda janela, que acompanha o texto: arraste para o projetor e aperte `F` nela.
+
+### Celular e tablet
+
+Abaixo de 1000 px de largura, o painel do lado vira gaveta (botão do painel ou `L`) e a barra de baixo fica numa linha só: o botão **Mais** abre uma folha com os outros botões, cada um com o nome escrito. Deslize o dedo para os lados no texto para trocar de parte, e toque no texto para pausar a rolagem.
+
+No celular, a faixa de leitura fica a 30% da altura, para sobrar mais texto à vista, e a barra de partes mostra só os números. A altura da faixa muda em **Aparência → Altura da faixa de leitura**. Para usar como app, abra o menu do navegador e escolha **Adicionar à tela inicial** (no iPhone, no botão de compartilhar).
 
 ### Vozes por navegador
 
@@ -164,6 +209,8 @@ As vozes não vêm do leitor: cada navegador oferece as suas.
 
 **Para continuar no Firefox:** escolha **Daniel** ou **Maria**. Se nenhuma voz em português aparecer, instale no Windows em *Configurações → Hora e idioma → Fala → Gerenciar vozes → Adicionar vozes → Português (Brasil)* e reabra o Firefox.
 
+**Outras línguas:** a língua do texto é detectada sozinha e a voz segue ela. Um texto em inglês é lido com voz em inglês, se o navegador tiver uma. Para escolher outra, use **Língua do texto** no painel da voz (`O`).
+
 ### A voz não sai
 
 1. Teste no painel da voz (`O`) com uma voz **deste computador**, como Daniel ou Maria. Se essa fala e a online não, falta internet. A voz online que não responde é trocada sozinha por uma do computador, com aviso.
@@ -178,7 +225,7 @@ As vozes não vêm do leitor: cada navegador oferece as suas.
 | `.html` | cada `h1` a `h6` | imagens, SVGs grandes e tabelas aparecem; menus, scripts e estilos são ignorados |
 | `.docx` | cada estilo de título | imagens e tabelas aparecem; funciona com o Word em português; trechos apagados no controle de alterações não entram |
 | `.pptx` | cada slide, na ordem da apresentação | o slide redesenhado aparece ao lado; sem título, a parte usa o começo das anotações ou o texto alternativo da imagem; as anotações entram como texto |
-| `.pdf` | marcadores do PDF; sem eles, uma parte por página (slides) ou a letra maior | a página do trecho aparece ao lado; PDF escaneado não tem texto para ler; PDF com senha não abre |
+| `.pdf` | marcadores do PDF; sem eles, uma parte por página (slides) ou a letra maior | a página do trecho aparece ao lado; página escaneada é lida por OCR (confira, pode errar); PDF com senha não abre |
 | `.txt` | partes de cerca de 1 minuto | quando não há títulos |
 
 O texto alternativo das imagens (o "alt" do Markdown e do HTML, a descrição no Word e no PowerPoint) é lido como "Imagem: …". Nomes de arquivo como `01.png` e o "Descrição gerada automaticamente" do Office são ignorados.
@@ -188,23 +235,34 @@ O texto alternativo das imagens (o "alt" do Markdown e do HTML, a descrição no
 | Tecla | Faz |
 |---|---|
 | `Espaço` | rolar ou pausar |
-| `↑` `↓` | velocidade da rolagem |
+| `↑` `↓` | velocidade da rolagem (100% = 150 palavras por minuto) |
 | `←` `→` | parte anterior ou próxima |
+| `Home` `End` | começo ou fim do texto |
 | `+` `−` | letra maior ou menor |
 | `N` | narrar daqui em diante |
-| `V` | ouvir o trecho da faixa |
+| `V` | ouvir o trecho da faixa, ou o que estiver selecionado |
 | `O` | painel da voz: voz, velocidade, pausas e modo |
 | `S` | ver o slide ou a página do trecho |
 | `E` | editar o texto |
 | `B` | baixar o texto em `.md`, com as edições |
-| `K` | trocar a cor de destaque |
-| `A` | abrir outro arquivo |
+| `K` | trocar a cor de destaque (tema, letra e linhas no botão da cor) |
+| `A` | abrir outro arquivo, um link ou um recente |
+| `F` | tela cheia |
+| `Z` | modo foco: só o texto, as barras voltam quando o mouse mexe |
+| `L` | mostrar ou esconder o painel do lado |
+| `X` | espelhar o texto |
+| `J` | slides ou páginas em outra janela |
+| `G` | ensaio: tempo-alvo, tempo por parte e gravação |
+| `M` | marcar o trecho da faixa |
+| `Esc` | fechar o que estiver aberto, ou sair do modo foco |
 | `?` | atalhos |
 
 ### O que fazer depois
 
 - As edições ficam salvas no navegador, separadas por documento. **Restaurar original** desfaz.
-- Recarregar a página reabre o último documento no mesmo ponto, com slides, páginas e imagens.
+- Recarregar a página reabre o último documento no mesmo ponto, com slides, páginas e imagens. Os documentos recentes ficam na tela de abrir (`A`), cada um com a parte onde você parou.
+- Tema, letra, entrelinha, coluna, altura da faixa, painel recolhido e voz por língua ficam salvos neste navegador.
+- A interface segue a língua do navegador: em português fica em português, nas outras aparece em inglês. Para trocar, use **Aparência → Idioma da interface**. O texto do documento nunca é traduzido.
 - Para mandar para alguém, basta o [link](https://devandreotti.github.io/teleprompter-reader/) ou o `index.html`: o arquivo funciona sozinho.
 
 ---
@@ -213,12 +271,20 @@ O texto alternativo das imagens (o "alt" do Markdown e do HTML, a descrição no
 
 ```text
 teleprompter-reader/
-├── .github/FUNDING.yml   # apoio ao projeto
+├── .github/
+│   ├── FUNDING.yml       # apoio ao projeto
+│   └── workflows/
+│       └── testes.yml    # testes no Chromium e no Firefox a cada PR
 ├── teste/rodar.cjs       # testes no navegador (Edge ou Firefox), um caso por formato e recurso
 ├── index.html            # o leitor inteiro: HTML, CSS, JavaScript e fontes
+├── sw.js                 # service worker: abrir sem internet e avisar de versão nova
+├── manifest.webmanifest  # nome, cores e ícone para instalar como app
+├── icone.svg             # ícone da aba e do app
+├── icone-*.png           # ícones em 180, 192 e 512 px para instalar no celular
 ├── Banner.png            # capa deste README
 ├── photo.png             # print da demo
-├── package.json          # só para os testes (Playwright)
+├── photo-celular.png     # print da demo no celular
+├── package.json          # só para os testes (Playwright e axe-core)
 ├── LICENSE
 └── README.md
 ```
@@ -245,7 +311,7 @@ Antes do PR, rode `npm test` e `npm run test:firefox`.
 
 Este projeto está sob a licença **MIT**. Veja o arquivo [LICENSE](./LICENSE) para detalhes.
 
-As fontes embutidas (IBM Plex Sans, IBM Plex Mono e Source Serif 4) seguem a SIL Open Font License. O pdf.js, carregado do jsDelivr ao abrir um PDF, é da Mozilla, sob a licença Apache 2.0. O Mermaid, carregado quando há um diagrama, é MIT.
+As fontes embutidas (IBM Plex Sans, IBM Plex Mono, Source Serif 4 e Atkinson Hyperlegible) seguem a SIL Open Font License. O pdf.js, carregado do jsDelivr ao abrir um PDF, é da Mozilla, sob a licença Apache 2.0. O Tesseract.js, carregado para ler PDF escaneado, também é Apache 2.0. O Mermaid, carregado quando há um diagrama, é MIT.
 
 ---
 
