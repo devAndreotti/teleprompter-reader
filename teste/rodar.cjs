@@ -453,6 +453,21 @@ caso('celular com toque (Pixel 7): tocar no texto pausa e deslizar troca de part
   } finally { await ctx.close(); }
 });
 
+caso('painel no computador: o X fica no canto do cartão e recolhe o painel', async (p, abrir) => {
+  await abrir('grande.md', secoes(3));
+  const x = await p.locator('.lado__fechar').boundingBox();
+  const cartao = await p.locator('.card--agora').boundingBox();
+  const olho = await p.locator('.agora__olho').boundingBox();
+  assert(x, 'o X aparece no computador');
+  assert(Math.abs(cartao.x + cartao.width - (x.x + x.width) - 10) <= 2 && Math.abs(x.y - cartao.y - 10) <= 2, 'X no canto de cima, à direita');
+  assert(olho.y < x.y + x.height, 'o X não empurra o título para baixo');
+  await p.click('.lado__fechar');
+  await p.waitForFunction(() => document.body.classList.contains('is-sem-lado'));
+  assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'btnLado', 'o foco vai para o botão que reabre');
+  await p.click('#btnLado');
+  await p.waitForFunction(() => !document.body.classList.contains('is-sem-lado'));
+});
+
 caso('dica aparece ao passar o mouse, com a tecla de atalho', async (p, abrir) => {
   await abrir('doc.md', MD);
   await p.hover('#btnBaixar');

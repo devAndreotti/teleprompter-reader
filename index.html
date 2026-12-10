@@ -206,7 +206,10 @@ tr.bloco.is-marcado > :first-child { box-shadow: inset 4px 0 0 var(--warn); }
 .lado { overflow-y: auto; background: var(--bg-2); border-left: 1px solid var(--border-soft); padding: 16px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 .lado > *, .lado__parte > * { flex: none; }
 .lado__parte { display: contents; }
-.lado__fechar, .lado-fundo { display: none; }
+.lado-fundo { display: none; }
+/* O X fica no canto do cartão de agora, em qualquer largura; o título dá espaço para ele. */
+.lado__fechar { position: absolute; top: 10px; right: 10px; z-index: 1; }
+.card--agora .agora__olho { padding-right: 44px; }
 @media (min-width: 1001px) {
   body.is-sem-lado .tp__meio { grid-template-columns: minmax(0, 1fr); }
   body.is-sem-lado .lado { display: none; }
@@ -510,8 +513,6 @@ body.is-arrastando .solte { opacity: 1; transform: translate(-50%, -50%) scale(1
   .lado { position: fixed; top: 0; right: 0; bottom: 0; z-index: 44; width: min(380px, 88vw); border-left: 1px solid var(--border); box-shadow: -24px 0 60px rgba(0, 0, 0, .45); transform: translateX(102%); visibility: hidden; transition: transform .3s var(--suave), visibility 0s .3s; }
   body.is-lado-aberto .lado { transform: none; visibility: visible; transition: transform .3s var(--suave); }
   body.is-lado-aberto .lado-fundo { display: block; position: fixed; inset: 0; z-index: 43; background: rgba(8, 8, 12, .55); animation: surge .2s ease both; }
-  .lado__fechar { display: inline-flex; position: absolute; top: 10px; right: 10px; z-index: 1; }
-  .card--agora .agora__olho { padding-right: 44px; }
   .tp__base { position: relative; flex-wrap: nowrap; }
   .tp__base > .sep { display: none; }
   .btn--mais { display: inline-flex; }
@@ -1842,7 +1843,7 @@ function montarLado() {
   const agora = $('#ladoAgora');
   const indice = $('#ladoIndice');
   if (!c) { agora.innerHTML = ''; indice.innerHTML = ''; return; }
-  agora.innerHTML = `<div class="card card--agora"><button class="btn btn--icone lado__fechar" type="button" data-fechar-lado aria-label="Fechar o painel">✕</button><div class="agora__olho">Agora · parte ${pad(estado.cenaAtual + 1)} de ${pad(CENAS.length)}</div><div class="agora__titulo" translate="no">${escapar(c.titulo)}</div>`
+  agora.innerHTML = `<div class="card card--agora"><button class="btn btn--icone lado__fechar" type="button" data-fechar-lado aria-label="Fechar o painel" data-dica="Fechar o painel" data-tecla="L">✕</button><div class="agora__olho">Agora · parte ${pad(estado.cenaAtual + 1)} de ${pad(CENAS.length)}</div><div class="agora__titulo" translate="no">${escapar(c.titulo)}</div>`
     + (totalVisuais() ? '<button class="mini" id="mini" type="button" hidden aria-label="Ver em tamanho grande (S)" data-dica="Ver em tamanho grande" data-tecla="S"><span class="mini__tela" id="miniTela"></span><span class="mini__rotulo" id="miniRotulo"></span></button>' : '')
     + '<div class="barra" id="barraCena"><i></i></div><div class="agora__tempo" id="tempoCena"></div>'
     + '<button class="agora__marcar" type="button" data-marcar data-dica="Marcar o trecho que está na faixa, com uma nota" data-tecla="M"><svg><use href="#i-marca"/></svg>Marcar este trecho</button></div>';
@@ -2601,6 +2602,13 @@ function alternarLado() {
   else { guarda.gravar('semLado', document.body.classList.toggle('is-sem-lado')); relayout(); }
   mostrarBtnLado();
 }
+// O X do painel fecha nos dois jeitos: recolhe a coluna no computador e fecha a gaveta em tela estreita.
+// O foco vai para o botão do painel, que é por onde ele volta.
+function fecharLado() {
+  if (telaEstreita.matches) fecharLadoCelular();
+  else if (!document.body.classList.contains('is-sem-lado')) alternarLado();
+  if (lado.contains(document.activeElement)) $('#btnLado').focus();
+}
 function fecharLadoCelular() {
   if (!document.body.classList.contains('is-lado-aberto')) return;
   document.body.classList.remove('is-lado-aberto');
@@ -3349,7 +3357,7 @@ function iniciar() {
   $('#btnLado').addEventListener('click', alternarLado);
   $('#ladoFundo').addEventListener('click', fecharLadoCelular);
   lado.addEventListener('click', (e) => {
-    if (e.target.closest('[data-fechar-lado]')) fecharLadoCelular();
+    if (e.target.closest('[data-fechar-lado]')) fecharLado();
     else if (e.target.closest('[data-marcar]')) alternarMarca();
   });
   const cardMarcas = $('#cardMarcas');
