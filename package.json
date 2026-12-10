@@ -1,0 +1,12 @@
+{
+  "name": "teleprompter-reader",
+  "private": true,
+  "description": "Arraste um arquivo e ele vira teleprompter que rola sozinho e lê em voz alta.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node teste/rodar.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}
