@@ -1,0 +1,33 @@
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: ${{ matrix.navegador }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - navegador: Chromium
+            comando: npm test
+          - navegador: Firefox
+            comando: npm run test:firefox
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # O Chromium entra sempre: é ele que gera os PDFs dos testes.
+      - run: npx playwright install --with-deps chromium firefox
+      - run: ${{ matrix.comando }}

@@ -1,0 +1,12 @@
+{
+  "name": "Teleprompter Reader",
+  "short_name": "Leitor",
+  "description": "Arraste um arquivo e ele vira teleprompter que rola sozinho e lê em voz alta.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121117",
+  "theme_color": "#16151b",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
